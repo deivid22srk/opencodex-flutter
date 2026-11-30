@@ -126,7 +126,8 @@ class RootfsInstaller {
         final List<FileSystemEntity> found = entity
             .listSync(recursive: true, followLinks: false)
             .where(
-              (FileSystemEntity e) => e is File && e.length() > _minBinarySize,
+              (FileSystemEntity e) =>
+                  e is File && e.lengthSync() > _minBinarySize,
             )
             .toList();
         if (found.isEmpty) continue;
@@ -555,8 +556,8 @@ model_reasoning_effort = "medium"
   }
 }
 
-extension _SortedByLength on List<File> {
-  List<File> sortedByLength() {
+extension _SortedByLength on Iterable<File> {
+  Iterable<File> sortedByLength() {
     final List<File> copy = List<File>.from(this);
     copy.sort((File a, File b) => b.lengthSync().compareTo(a.lengthSync()));
     return copy;

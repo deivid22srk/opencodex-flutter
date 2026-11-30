@@ -120,11 +120,18 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     // extractor, which breaks HTTPS from inside the rootfs. Cheap,
     // idempotent, no re-download.
     try {
+      // First: installs produced by the broken package:archive extraction
+      // have NO executable files in the rootfs (proot: '/usr/bin/env' is not
+      // executable). Re-extract from the cached archive — no re-download.
+      if (installer.needsPermissionFix) {
+        await installer.healPermissionsFromCache();
+      }
       if (installer.rootfs.existsSync() && installer.hasDroppedSymlinks) {
         await installer.healDroppedSymlinks();
       }
     } catch (_) {
-      // Same philosophy as above: never block startup on the heal.
+      // Never block startup on the heal; a later explicit install/repair
+      // will retry.
     }
     if (installer.isInstalled) {
       return RuntimeState(status: const RuntimeReady());
@@ -217,10 +224,12 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     // Auto-install: tapping "Entrar com ChatGPT" (or any flow that starts the
     // runtime) must never dead-end in an error when the environment is
     // simply missing — run the install pipeline (progress shows on the
-    // Ambiente screen) and continue once it is ready.
-    if (!healer.isInstalled) {
+    // Ambiente screen) and continue once it is ready. A rootfs without the
+    // perms marker is the broken-extraction install: the same pipeline heals
+    // it (cache hit → no re-download) before proot is spawned.
+    if (!healer.isInstalled || healer.needsPermissionFix) {
       final bool ok = await install();
-      if (!ok || !healer.isInstalled) {
+      if (!ok || !healer.isInstalled || healer.needsPermissionFix) {
         throw StateError(
           'Ambiente não instalado — rode a instalação na tela Ambiente',
         );

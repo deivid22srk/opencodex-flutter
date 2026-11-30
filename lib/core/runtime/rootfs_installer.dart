@@ -1,6 +1,6 @@
 /// Rootfs installer — Dart port of the 6-step flow in `RootfsInstaller.kt`,
-/// plus proot and the official Codex binary download, using package:archive
-/// for the POSIX tar extraction (dirs, symlinks, permissions).
+/// plus proot and the official Codex binary download, extracted with the
+/// faithful `TarExtractor` port (dirs, symlinks, hardlinks, PERMISSION BITS).
 ///
 /// Progress is a single monotonic 0→1 fraction with per-phase weights
 /// (RootfsInstaller.kt `phaseWeights`), so the UI bar never jumps backwards.
@@ -8,11 +8,11 @@ library;
 
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
 import 'package:dio/dio.dart';
 
 import 'downloader.dart';
 import 'runtime_config.dart';
+import 'tar_extractor.dart';
 
 enum InstallStep {
   rootfs('Ambiente Debian (rootfs)'),
@@ -62,6 +62,17 @@ class RootfsInstaller {
       File('${rootfs.path}/usr/local/bin/${OcRuntimeConfig.codeModeHostName}');
   File get prootBinary => File('${prootDir.path}/libproot.so');
   File get prootLoader => File('${prootDir.path}/libproot-loader.so');
+
+  /// Install-format marker written after a correct extraction (TarExtractor
+  /// v2, permission bits preserved). Its absence marks installs produced by
+  /// the broken `package:archive` extraction: every file in the rootfs is
+  /// non-executable, proot fails with `'/usr/bin/env' is not executable`, and
+  /// the app loops on "reinstalar". The rootfs must then be re-extracted —
+  /// from the cached archive when possible, so no bytes are re-downloaded.
+  File get permsMarker => File('${rootfs.path}/.oc-perms-v2');
+
+  bool get needsPermissionFix =>
+      rootfs.existsSync() && !permsMarker.existsSync();
 
   /// Same gate as the original `RootfsInstaller.isInstalled()`: the codex
   /// binary plus a working proot. The code-mode host is NOT required here —
@@ -221,7 +232,7 @@ class RootfsInstaller {
     }
 
     // ---- rootfs ----
-    if (!rootfs.existsSync()) {
+    if (!rootfs.existsSync() || !permsMarker.existsSync()) {
       await _downloadAndExtract(
         step: InstallStep.rootfs,
         url: OcRuntimeConfig.rootfsUrl,
@@ -232,17 +243,8 @@ class RootfsInstaller {
             emit(InstallStep.rootfs, local, detail),
         cancelToken: cancelToken,
       );
-      // Restore the symlink layer + perl hardlinks that package:archive
-      // mishandles (no-ops on healthy installs; heals pre-fix installs).
-      await healDroppedSymlinks();
     } else {
       emit(InstallStep.rootfs, 1.0, 'já presente');
-      // The rootfs came from a pre-fix install: restore the dropped
-      // symlinks (TLS certs!) without re-downloading anything.
-      if (hasDroppedSymlinks) {
-        emit(InstallStep.rootfs, 0.95, 'restaurando certificados…');
-        await healDroppedSymlinks();
-      }
     }
     doneWeight += _weights[InstallStep.rootfs]!;
 
@@ -318,7 +320,52 @@ class RootfsInstaller {
     await _chmodExec(codeModeHostBinary);
     await _chmodExec(prootBinary);
     await _chmodExec(prootLoader);
+    // Mark the install as permission-correct. RuntimeController.start() and
+    // the startup self-heal treat a missing marker as "needs re-extract" and
+    // heal it from the cached archive without re-downloading.
+    await _writePermsMarker();
     emit(InstallStep.config, 1.0, 'concluído', doneOverride: 1.0);
+  }
+
+  /// Re-extracts the rootfs from the cached (digest-verified) archive with
+  /// the fixed extractor — the startup self-heal for installs produced by
+  /// broken releases. Nothing is re-downloaded while the cache exists.
+  /// User state written after the original install (`/root/.codex/*`) is
+  /// NOT part of the tarball and therefore survives the overlay extract.
+  /// Returns false when the cache is gone or invalid; the caller must run
+  /// the full install flow (which re-downloads).
+  Future<bool> healPermissionsFromCache() async {
+    if (!needsPermissionFix) return true;
+    final File archive = File('${cacheDir.path}/rootfs-debian-arm64.tar.gz');
+    if (!archive.existsSync()) return false;
+    try {
+      final String actual = (await Downloader.hashFile(archive)).toString();
+      if (actual != OcRuntimeConfig.rootfsSha256.toLowerCase()) return false;
+    } catch (_) {
+      return false;
+    }
+    await _extractTarGz(archive, rootfs);
+    await _writeResolvConf();
+    if (!File('${rootfs.path}/root/.codex/config.toml').existsSync()) {
+      await _ensureConfigToml();
+    }
+    await _chmodExec(codexBinary);
+    await _chmodExec(codeModeHostBinary);
+    await _chmodExec(prootBinary);
+    await _chmodExec(prootLoader);
+    await _writePermsMarker();
+    return true;
+  }
+
+  Future<void> _writePermsMarker() async {
+    try {
+      await permsMarker.parent.create(recursive: true);
+      await permsMarker.writeAsString(
+        'tar-extractor v2 — permission bits preserved\n',
+      );
+    } catch (_) {
+      // A refused marker write must not fail an otherwise good install.
+    }
   }
 
   /// Imports a user-provided `codex musl.tar.gz` from the device (parity with
@@ -527,21 +574,16 @@ class RootfsInstaller {
 
   Future<void> _extractTarGz(File tarGz, Directory dest) async {
     await dest.create(recursive: true);
-    // allowAbsoluteSymlinks MUST be true for a Debian rootfs: the tarball
-    // ships ~190 absolute symlinks (e.g. /etc/ssl/certs/*.pem →
-    // /usr/share/ca-certificates/mozilla/*.crt). With the default `false`,
-    // package:archive silently DROPS them, leaving an empty certificate
-    // store inside the rootfs — which breaks TLS for the codex binary
-    // (login/chat) and for apt/git/curl in code mode. The original Kotlin
-    // TarExtractor preserves all symlinks (RootfsInstaller.kt parity).
-    // Security: the archive digest is verified before extraction (pinned
-    // SHA-256 / sidecar), so the extracted content is trusted.
-    await extractFileToDisk(
-      tarGz.path,
-      dest.path,
-      allowAbsoluteSymlinks: true,
-      throwOnError: true,
-    );
+    // Faithful port of the original TarExtractor.kt: restores directories,
+    // symlinks, hardlinks AND THE PERMISSION BITS stored in the tar headers.
+    // This is THE fix for `proot error: '/usr/bin/env' is not executable`:
+    // package:archive's extractFileToDisk never applies tar modes (its
+    // internal EntryWriter is built with setPermissions=false and no public
+    // parameter changes that), so every rootfs file landed non-executable and
+    // proot refused its first guest command. Security: the archive digest is
+    // verified before extraction (pinned SHA-256 / sidecar), so the extracted
+    // content is trusted.
+    await TarExtractor.extractTarGz(tarGz, dest);
   }
 
   /// Repairs tar hardlink entries, which package:archive writes as EMPTY

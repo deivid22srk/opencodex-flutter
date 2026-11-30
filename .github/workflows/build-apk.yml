@@ -9,6 +9,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Needed by softprops/action-gh-release to create Releases on tags.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 

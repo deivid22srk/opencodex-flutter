@@ -140,7 +140,11 @@ class TarExtractor {
     while (end < off + len && header[end] != 0) {
       end++;
     }
-    return String.fromCharCodes(header, off, end - off);
+    // Dart's String.fromCharCodes takes ABSOLUTE (start, end) indices —
+    // unlike the Java/Kotlin String(bytes, offset, length) constructor the
+    // Kotlin original uses. Passing `end - off` (a length) made every
+    // header parse throw RangeError on the prefix field.
+    return String.fromCharCodes(header, off, end);
   }
 
   static int _octal(Uint8List header, int off, int len) {

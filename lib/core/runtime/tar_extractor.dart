@@ -284,6 +284,8 @@ const int _tarBlockSize = 512;
 class _BlockReader {
   _BlockReader(Stream<List<int>> chunks)
       : _it = StreamIterator<List<int>>(chunks);
+
+  final StreamIterator<List<int>> _it;
   final List<int> _buf = <int>[];
   int _pos = 0;
 

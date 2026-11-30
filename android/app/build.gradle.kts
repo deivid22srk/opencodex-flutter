@@ -1,8 +1,38 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// ---------------------------------------------------------------------------
+// Fixed signing ("assinatura fixa").
+// Every artifact — debug or release, local or CI — is signed with the same
+// key committed at android/app/opencodex-release.jks, so any update installs
+// over any previous build without uninstalling (and the fingerprint is stable:
+// E5:51:91:B5:35:AD:BA:8A:8A:52:B5:3C:92:70:D8:E0:3C:E2:BE:BE:AB:EE:29:48:38:78:DB:4A:CF:6D:A8:A5).
+// The keystore is intentionally public/documented (alias `opencodex`, store
+// and key password `opencodex-fixed-key`): reproducibility beats secrecy for
+// this personal project. To switch to a private key later, create a local
+// android/key.properties (gitignored) — it takes precedence — or set the
+// KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD Actions
+// secrets (the workflow already overrides the final APKs when provided).
+// ---------------------------------------------------------------------------
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { stream -> load(stream) }
+}
+// Gradle's file() resolves against this module's dir (android/app/), where
+// the committed keystore lives.
+val fixedKeystoreFile = file(
+    keystoreProperties.getProperty("storeFile") ?: "opencodex-release.jks",
+)
+val fixedKeystorePassword =
+    keystoreProperties.getProperty("storePassword") ?: "opencodex-fixed-key"
+val fixedKeyAlias = keystoreProperties.getProperty("keyAlias") ?: "opencodex"
+val fixedKeyPassword =
+    keystoreProperties.getProperty("keyPassword") ?: "opencodex-fixed-key"
 
 android {
     namespace = "com.deivid22srk.opencodex"
@@ -43,11 +73,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = fixedKeystoreFile
+            storePassword = fixedKeystorePassword
+            keyAlias = fixedKeyAlias
+            keyPassword = fixedKeyPassword
+        }
+    }
+
     buildTypes {
+        // Debug also signs with the fixed key so local test builds can be
+        // installed over release builds (and vice versa).
+        debug {
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
-            // Signed with debug keys by default so the APK is installable.
-            // CI may inject a real keystore via GitHub Secrets (see workflow).
-            signingConfig = signingConfigs.getByName("debug")
+            // Fixed signature: the committed keystore guarantees the same
+            // fingerprint on every machine and in CI (no ephemeral debug key).
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -106,6 +106,15 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     });
     final Directory base = await resolveRuntimeBaseDir();
     final RootfsInstaller installer = RootfsInstaller(base);
+    // Self-heal installs produced by broken releases (binary left at the
+    // tarball's target-triple path instead of /usr/local/bin/codex). The
+    // adoption is pure file juggling, so it always runs and costs nothing.
+    try {
+      await installer.repairFromBrokenLayout();
+    } catch (_) {
+      // Never block startup on the heal; a later explicit install/repair
+      // will retry.
+    }
     if (installer.isInstalled) {
       return RuntimeState(status: const RuntimeReady());
     }
@@ -114,8 +123,8 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
 
   /// Installs the runtime, emitting monotonic progress. The Android
   /// foreground service keeps the process alive during the (potentially
-  /// long) downloads.
-  Future<void> install() async {
+  /// long) downloads. Returns whether the environment is usable afterwards.
+  Future<bool> install() async {
     final Directory base = await resolveRuntimeBaseDir();
     final RootfsInstaller installer = RootfsInstaller(base);
     final List<String> logs = state.value?.logs ?? <String>[];
@@ -150,6 +159,7 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
           logs: state.value?.logs ?? logs,
         ),
       );
+      return installer.isInstalled;
     } catch (e) {
       final List<String> messages = <String>[
         'Falha na instalação: $e',
@@ -164,6 +174,7 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
           logs: state.value?.logs ?? logs,
         ),
       );
+      return false;
     } finally {
       await RuntimeForegroundService.stop();
     }
@@ -174,8 +185,33 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     final RuntimeState current = state.value ?? const RuntimeState();
     if (current.status is RuntimeRunning && _client != null) return _client;
 
-    final AppSettings settings = ref.read(settingsProvider);
+    // Heal a broken-layout install before the transport check rejects the
+    // start with "Ambiente não instalado" (login flows through here).
     final Directory base = await resolveRuntimeBaseDir();
+    final RootfsInstaller healer = RootfsInstaller(base);
+    try {
+      await healer.repairFromBrokenLayout();
+      // Same startup self-heal as RuntimeManager.kt: installs created before
+      // the code-mode host existed would fail every shell command.
+      if (healer.isInstalled && !healer.codeModeHostBinary.existsSync()) {
+        await healer.repairCodeModeHost();
+      }
+    } catch (_) {}
+
+    // Auto-install: tapping "Entrar com ChatGPT" (or any flow that starts the
+    // runtime) must never dead-end in an error when the environment is
+    // simply missing — run the install pipeline (progress shows on the
+    // Ambiente screen) and continue once it is ready.
+    if (!healer.isInstalled) {
+      final bool ok = await install();
+      if (!ok || !healer.isInstalled) {
+        throw StateError(
+          'Ambiente não instalado — rode a instalação na tela Ambiente',
+        );
+      }
+    }
+
+    final AppSettings settings = ref.read(settingsProvider);
     final ProotTransport transport = ProotTransport(
       base,
       childEnvironment: defaultChildEnvironment(

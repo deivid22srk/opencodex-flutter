@@ -12,3 +12,8 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# EXCEPTION — "assinatura fixa": this project intentionally ships its signing
+# keystore (alias `opencodex`) so every build, local or CI, carries the same
+# stable signature. See android/app/build.gradle.kts and docs/signing.md.
+!app/opencodex-release.jks

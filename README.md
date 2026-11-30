@@ -55,8 +55,22 @@ flutter build apk --release --split-per-abi
 
 O CI (`.github/workflows/build-apk.yml`) roda analyze + testes, gera os dois
 APKs, publica artefatos em todo push em `main` e Release em tags `v*`.
-Assinatura: debug por padrão; se os Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
-`KEY_ALIAS`, `KEY_PASSWORD` existirem, o CI assina com o keystore real.
+
+### Assinatura fixa (v0.1.2)
+
+Todo APK — release **ou** debug, local **ou** CI — é assinado com o mesmo
+keystore versionado (`android/app/opencodex-release.jks`), então qualquer
+atualização instala por cima da anterior sem desinstalar:
+
+- Alias: `opencodex` · senhas: `opencodex-fixed-key` (documentado de propósito)
+- SHA-256 do certificado:
+  `E5:51:91:B5:35:AD:BA:8A:8A:52:B5:3C:92:70:D8:E0:3C:E2:BE:BE:AB:EE:29:48:38:78:DB:4A:CF:6D:A8:A5`
+- O CI imprime o fingerprint a cada build (`apksigner verify --print-certs`);
+  se ele mudar, algo de errado aconteceu.
+- Para migrar para uma chave privada, crie `android/key.properties`
+  (gitignored) apontando para o seu keystore — ele tem precedência — ou use os
+  Secrets `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`.
+  Detalhes em [`docs/signing.md`](docs/signing.md).
 
 ## Instalação
 

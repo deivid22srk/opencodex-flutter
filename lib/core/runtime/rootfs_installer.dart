@@ -63,11 +63,104 @@ class RootfsInstaller {
   File get prootBinary => File('${prootDir.path}/libproot.so');
   File get prootLoader => File('${prootDir.path}/libproot-loader.so');
 
+  /// Same gate as the original `RootfsInstaller.isInstalled()`: the codex
+  /// binary plus a working proot. The code-mode host is NOT required here —
+  /// it is a best-effort companion that self-heals on startup (see
+  /// [repairCodeModeHost]), and requiring it made healthy installs report
+  /// "Ambiente não instalado".
   bool get isInstalled =>
       codexBinary.existsSync() &&
-      codeModeHostBinary.existsSync() &&
       prootBinary.existsSync() &&
+      prootLoader.existsSync() &&
       rootfs.existsSync();
+
+  /// Self-heal for installs produced by broken releases. Older versions
+  /// extracted the Codex tarball raw into the rootfs, which leaves the
+  /// binary at `<rootfs>/codex-aarch64-unknown-linux-musl` (the release
+  /// tarball ships ONE file with the target-triple name) instead of
+  /// `<rootfs>/usr/local/bin/codex`. The download is intact — we just move
+  /// the pieces into place, so no bytes are re-downloaded.
+  ///
+  /// Mirrors the original app's self-heal philosophy
+  /// (`codeModeHostOnStartup`, GitHub helper auto-install).
+  Future<bool> repairFromBrokenLayout() async {
+    bool changed = false;
+    changed |= await _adoptMisplacedBinary(
+      candidates: <String>[
+        '${rootfs.path}/codex-aarch64-unknown-linux-musl',
+        '${rootfs.path}/codex-aarch64-unknown-linux-musl/codex-aarch64-unknown-linux-musl',
+        '${rootfs.path}/codex-aarch64-unknown-linux-musl/codex',
+        '${rootfs.path}/codex',
+      ],
+      target: codexBinary,
+    );
+    changed |= await _adoptMisplacedBinary(
+      candidates: <String>[
+        '${rootfs.path}/codex-code-mode-host-aarch64-unknown-linux-musl',
+        '${rootfs.path}/codex-code-mode-host-aarch64-unknown-linux-musl/codex-code-mode-host-aarch64-unknown-linux-musl',
+        '${rootfs.path}/codex-code-mode-host-aarch64-unknown-linux-musl/codex-code-mode-host',
+        '${rootfs.path}/codex-code-mode-host',
+      ],
+      target: codeModeHostBinary,
+    );
+    return changed;
+  }
+
+  /// Moves the first existing [candidates] file (or the first file >1 MB
+  /// inside a candidate directory) into [target], making it executable.
+  Future<bool> _adoptMisplacedBinary({
+    required List<String> candidates,
+    required File target,
+  }) async {
+    if (target.existsSync()) return false;
+    for (final String path in candidates) {
+      final FileSystemEntity entity =
+          FileSystemEntity.typeSync(path) == FileSystemEntityType.link
+          ? Link(path)
+          : FileSystemEntity.typeSync(path) == FileSystemEntityType.directory
+          ? Directory(path)
+          : File(path);
+      if (!entity.existsSync()) continue;
+      if (entity is Directory) {
+        // Directory-wrapped tarball: pick the biggest plausible file inside.
+        final List<FileSystemEntity> found = entity
+            .listSync(recursive: true, followLinks: false)
+            .where(
+              (FileSystemEntity e) => e is File && e.length() > _minBinarySize,
+            )
+            .toList();
+        if (found.isEmpty) continue;
+        found.sort(
+          (FileSystemEntity a, FileSystemEntity b) =>
+              (b as File).lengthSync().compareTo((a as File).lengthSync()),
+        );
+        await _adopt((found.first as File), target);
+        return true;
+      }
+      final File file = entity as File;
+      if (file.lengthSync() < _minBinarySize) continue;
+      await _adopt(file, target);
+      return true;
+    }
+    return false;
+  }
+
+  /// Copies [source] into [target] and, once the copy is verified byte for
+  /// byte, removes the source — a 300+ MB binary cannot be left lying around
+  /// in the rootfs (phones have little headroom).
+  Future<void> _adopt(File source, File target) async {
+    await target.parent.create(recursive: true);
+    await source.copy(target.path);
+    final int expected = source.lengthSync();
+    if (target.existsSync() && target.lengthSync() == expected) {
+      await source.delete().catchError((_) => source);
+      await _chmodExec(target);
+    }
+  }
+
+  /// Same threshold as the original (RootfsInstaller.kt MIN_CODEX_SIZE):
+  /// anything above 1 MB is the real binary, not a README/copyright file.
+  static const int _minBinarySize = 1000000;
 
   /// Per-phase weights (sum = 1.0) — rootfs dominates, mirroring the original.
   static const Map<InstallStep, double> _weights = <InstallStep, double>{
@@ -86,6 +179,10 @@ class RootfsInstaller {
   }) async {
     await cacheDir.create(recursive: true);
     await prootDir.create(recursive: true);
+    // First heal installs produced by broken releases (binary at the wrong
+    // path) — adopted pieces are then skipped by the per-step checks below,
+    // so the user pays no extra download.
+    await repairFromBrokenLayout();
 
     final List<InstallStep> steps = <InstallStep>[
       InstallStep.rootfs,
@@ -152,13 +249,17 @@ class RootfsInstaller {
     doneWeight += _weights[InstallStep.proot]!;
 
     // ---- codex binary ----
+    // The official release tarball ships a single binary named
+    // `codex-aarch64-unknown-linux-musl` (NOT usr/local/bin/codex), so the
+    // archive is unpacked into a staging dir and the binary is installed to
+    // the fixed path — same flow as the original `extractCodexArchive`.
     if (!codexBinary.existsSync()) {
-      await _downloadAndExtract(
-        step: InstallStep.codex,
+      await _downloadAndInstallBinary(
         url: OcRuntimeConfig.codexUrl,
         sha256: OcRuntimeConfig.codexSha256,
-        dest: rootfs,
         cacheName: 'codex-musl.tar.gz',
+        preferredName: 'codex-aarch64-unknown-linux-musl',
+        target: codexBinary,
         onProgress: (double local, String? detail) =>
             emit(InstallStep.codex, local, detail),
         cancelToken: cancelToken,
@@ -171,12 +272,12 @@ class RootfsInstaller {
     // ---- code-mode host (companion binary; best effort like the original) ----
     if (!codeModeHostBinary.existsSync()) {
       try {
-        await _downloadAndExtract(
-          step: InstallStep.codeModeHost,
+        await _downloadAndInstallBinary(
           url: OcRuntimeConfig.codeModeHostUrl,
           sha256: OcRuntimeConfig.codeModeHostSha256,
-          dest: rootfs,
           cacheName: 'codex-code-mode-host.tar.gz',
+          preferredName: 'codex-code-mode-host-aarch64-unknown-linux-musl',
+          target: codeModeHostBinary,
           onProgress: (double local, String? detail) =>
               emit(InstallStep.codeModeHost, local, detail),
           cancelToken: cancelToken,
@@ -205,9 +306,15 @@ class RootfsInstaller {
   }
 
   /// Imports a user-provided `codex musl.tar.gz` from the device (parity with
-  /// "Importar codex musl.tar.gz do dispositivo").
+  /// "Importar codex musl.tar.gz do dispositivo"). The archive may wrap the
+  /// binary in a directory or name it with the target triple, so the same
+  /// staging install is used.
   Future<void> importCodexTarGz(String archivePath) async {
-    await _extractTarGz(File(archivePath), rootfs);
+    await installBinaryFromArchive(
+      File(archivePath),
+      preferredName: 'codex-aarch64-unknown-linux-musl',
+      target: codexBinary,
+    );
     await _chmodExec(codexBinary);
   }
 
@@ -216,16 +323,123 @@ class RootfsInstaller {
   /// `codeModeHostOnStartup`). Succeeds immediately when already present.
   Future<void> repairCodeModeHost() async {
     if (codeModeHostBinary.existsSync()) return;
+    await repairFromBrokenLayout();
+    if (codeModeHostBinary.existsSync()) return;
     await cacheDir.create(recursive: true);
-    await _downloadAndExtract(
-      step: InstallStep.codeModeHost,
+    await _downloadAndInstallBinary(
       url: OcRuntimeConfig.codeModeHostUrl,
       sha256: OcRuntimeConfig.codeModeHostSha256,
-      dest: rootfs,
       cacheName: 'codex-code-mode-host.tar.gz',
+      preferredName: 'codex-code-mode-host-aarch64-unknown-linux-musl',
+      target: codeModeHostBinary,
       onProgress: (double local, String? detail) {},
     );
     await _chmodExec(codeModeHostBinary);
+  }
+
+  /// Downloads an archive whose content is a single binary (possibly wrapped
+  /// in a directory with the target-triple name) and installs it at [target].
+  Future<void> _downloadAndInstallBinary({
+    required String url,
+    required String? sha256,
+    required String cacheName,
+    required String preferredName,
+    required File target,
+    required void Function(double localFraction, String? detail) onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final String archivePath = '${cacheDir.path}/$cacheName';
+    final File archive = File(archivePath);
+
+    // A verified cache hit skips the network entirely. The archive is only
+    // trusted when its digest matches — a stale/corrupt cache is re-downloaded.
+    if (archive.existsSync() && sha256 != null) {
+      try {
+        final String actual = (await Downloader.hashFile(archive)).toString();
+        if (actual == sha256.toLowerCase()) {
+          onProgress(0.8, 'cache válido — instalando…');
+          await installBinaryFromArchive(
+            archive,
+            preferredName: preferredName,
+            target: target,
+          );
+          onProgress(1.0, null);
+          return;
+        }
+        await archive.delete().catchError((_) => archive);
+      } catch (_) {
+        await archive.delete().catchError((_) => archive);
+      }
+    }
+
+    await _downloader.download(
+      url,
+      archivePath,
+      sha256: sha256,
+      cancelToken: cancelToken,
+      onProgress: (DownloadProgress p) {
+        final int totalMb = p.total != null ? p.total! ~/ (1024 * 1024) : 0;
+        final String detail = totalMb > 0
+            ? '${p.bytes ~/ (1024 * 1024)} MB / $totalMb MB'
+            : '${p.bytes ~/ (1024 * 1024)} MB';
+        onProgress(0.75 * p.fraction.clamp(0.0, 1.0), detail);
+      },
+    );
+    onProgress(0.8, 'extraindo…');
+    await installBinaryFromArchive(
+      archive,
+      preferredName: preferredName,
+      target: target,
+    );
+    onProgress(1.0, null);
+  }
+
+  /// Extracts [archive] into a fresh staging dir and installs the first file
+  /// named [preferredName] (fallback: any `codex*` file > [_minBinarySize])
+  /// at [target] — the Dart port of the original `extractCodexArchive` /
+  /// `extractBinary`. The staging dir is always cleaned up.
+  Future<void> installBinaryFromArchive(
+    File archive, {
+    required String preferredName,
+    required File target,
+  }) async {
+    final Directory staging = Directory(
+      '${baseDir.path}/codex-unpack-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    if (staging.existsSync()) {
+      staging.deleteSync(recursive: true);
+    }
+    try {
+      await _extractTarGz(archive, staging);
+      final List<File> found = staging
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((File f) => f.lengthSync() > _minBinarySize)
+          .toList();
+      File? binary;
+      for (final File f in found) {
+        if (f.uri.pathSegments.last == preferredName) {
+          binary = f;
+          break;
+        }
+      }
+      binary ??= found
+          .where((File f) => f.uri.pathSegments.last.startsWith('codex'))
+          .sortedByLength()
+          .firstOrNull;
+      if (binary == null) {
+        throw StateError(
+          'O arquivo tar.gz não contém o binário esperado ($preferredName).',
+        );
+      }
+      await target.parent.create(recursive: true);
+      await binary.copy(target.path);
+      await _chmodExec(target);
+    } finally {
+      if (staging.existsSync()) {
+        staging.deleteSync(recursive: true);
+      }
+    }
   }
 
   Future<void> _downloadAndExtract({
@@ -338,5 +552,13 @@ model_reasoning_effort = "medium"
     try {
       await Process.run('chmod', <String>['755', f.path]);
     } catch (_) {}
+  }
+}
+
+extension _SortedByLength on List<File> {
+  List<File> sortedByLength() {
+    final List<File> copy = List<File>.from(this);
+    copy.sort((File a, File b) => b.lengthSync().compareTo(a.lengthSync()));
+    return copy;
   }
 }

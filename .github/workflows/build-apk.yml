@@ -48,6 +48,16 @@ jobs:
       - name: Build universal APK (release)
         run: flutter build apk --release
 
+      - name: Verify fixed signature
+        # The committed keystore (android/app/opencodex-release.jks) signs
+        # every build — the fingerprint below must always match
+        # E5:51:91:B5:35:AD:BA:8A:8A:52:B5:3C:92:70:D8:E0:3C:E2:BE:BE:AB:EE:29:48:38:78:DB:4A:CF:6D:A8:A5
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME"/build-tools | tail -1)"
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            "$BT/apksigner" verify --print-certs "$apk" | sed 's/^/  /'
+          done
+
       - name: Sign with keystore from Secrets (if provided)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

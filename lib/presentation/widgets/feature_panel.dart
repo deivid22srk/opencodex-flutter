@@ -61,8 +61,15 @@ class _FeaturePanelState extends ConsumerState<FeaturePanel>
     super.dispose();
   }
 
-  Future<CodexClient?> _ensureClient() =>
-      ref.read(runtimeProvider.notifier).start();
+  Future<CodexClient?> _ensureClient() async {
+    // start() may throw (auto-install failed, no network…) — the panel is
+    // interactive UI, so degrade to null instead of an unhandled exception.
+    try {
+      return await ref.read(runtimeProvider.notifier).start();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

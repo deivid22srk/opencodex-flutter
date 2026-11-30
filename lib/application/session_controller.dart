@@ -106,11 +106,18 @@ class SessionController extends Notifier<SessionState> {
     return const SessionState();
   }
 
-  /// Ensures a connected client (starts runtime if needed).
+  /// Ensures a connected client (starts runtime if needed). Auto-install runs
+  /// inside start(); failures surface as null + lastError instead of throwing.
   Future<CodexClient?> _ensureClient() async {
     if (_client != null && _client!.connected) return _client;
     final RuntimeController runtime = ref.read(runtimeProvider.notifier);
-    final CodexClient? client = await runtime.start();
+    final CodexClient? client;
+    try {
+      client = await runtime.start();
+    } catch (e) {
+      state = state.copyWith(lastError: 'Runtime indisponível: $e');
+      return null;
+    }
     if (client == null) {
       state = state.copyWith(lastError: 'Runtime indisponível');
       return null;

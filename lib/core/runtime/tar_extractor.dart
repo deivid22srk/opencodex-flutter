@@ -31,8 +31,6 @@ import 'package:ffi/ffi.dart';
 class TarExtractor {
   TarExtractor._();
 
-  static const int _blockSize = 512;
-
   /// Extracts a gzipped tar into [dest] preserving directories, symlinks,
   /// hardlinks and permission bits. Digest verification is the caller's job
   /// (the installer verifies SHA-256 before extracting, mirroring
@@ -128,7 +126,7 @@ class TarExtractor {
   }
 
   static int _padding(int size) =>
-      (_blockSize - (size % _blockSize)) % _blockSize;
+      (_tarBlockSize - (size % _tarBlockSize)) % _tarBlockSize;
 
   static bool _isZeroBlock(Uint8List block) {
     for (final int b in block) {
@@ -278,12 +276,14 @@ class TarExtractor {
   }
 }
 
+/// Tar record size — POSIX ustar blocks are always 512 bytes. Library-level
+/// so both the extractor and the block reader share one constant.
+const int _tarBlockSize = 512;
+
 /// Pulls 512-byte blocks (and arbitrary ranges) from a push byte stream.
 class _BlockReader {
-  _BlockReader(this._chunks) : _it = StreamIterator<List<int>>(_chunks);
-
-  final Stream<List<int>> _chunks;
-  final StreamIterator<List<int>> _it;
+  _BlockReader(Stream<List<int>> chunks)
+      : _it = StreamIterator<List<int>>(chunks);
   final List<int> _buf = <int>[];
   int _pos = 0;
 
@@ -305,11 +305,11 @@ class _BlockReader {
 
   /// Next 512-byte block, or null when the stream ended cleanly.
   Future<Uint8List?> readBlock() async {
-    if (!await _fill(_blockSize)) return null;
+    if (!await _fill(_tarBlockSize)) return null;
     final Uint8List out = Uint8List.fromList(
-      _buf.sublist(_pos, _pos + _blockSize),
+      _buf.sublist(_pos, _pos + _tarBlockSize),
     );
-    _pos += _blockSize;
+    _pos += _tarBlockSize;
     _compact();
     return out;
   }
@@ -355,7 +355,7 @@ class _NativePosix {
           .asFunction<_LinkDart>();
       _ok = true;
     } catch (_) {
-      // No FFI (unlikely on Android/desktop): fall back to dart:io setters.
+      // No FFI (unlikely on Android/desktop): fall back to a chmod subprocess.
       _ok = false;
     }
   }
@@ -373,21 +373,21 @@ class _NativePosix {
   void chmod(String path, int mode) {
     if (mode <= 0) return;
     if (_ok) {
-      final Pointer<Utf8> p = path.toNativeUtf8();
+      final ffi.Pointer<Utf8> p = path.toNativeUtf8();
       try {
         _chmodFn!(p, mode & 4095); // 4095 == 0o7777
       } catch (_) {}
       malloc.free(p);
       return;
     }
-    _chmodViaSetters(path, mode);
+    _chmodViaSubprocess(path, mode);
   }
 
   /// link(2) with a bool result; false means "use the byte-copy fallback".
   bool link(String oldPath, String newPath) {
     if (!_ok) return false;
-    final Pointer<Utf8> a = oldPath.toNativeUtf8();
-    final Pointer<Utf8> b = newPath.toNativeUtf8();
+    final ffi.Pointer<Utf8> a = oldPath.toNativeUtf8();
+    final ffi.Pointer<Utf8> b = newPath.toNativeUtf8();
     try {
       return _linkFn!(a, b) == 0;
     } catch (_) {
@@ -398,38 +398,30 @@ class _NativePosix {
     }
   }
 
-  /// Approximate fallback used only when chmod(2) is unavailable.
-  void _chmodViaSetters(String path, int mode) {
+  /// Slow fallback used only when FFI is unavailable (never on Android —
+  /// bionic always exports chmod). One subprocess per file is unacceptable
+  /// for the whole rootfs, but this path only ever repairs a handful of
+  /// files before the next full extraction succeeds.
+  void _chmodViaSubprocess(String path, int mode) {
     try {
-      final File f = File(path);
-      if (!f.existsSync()) return;
-      // Octal breakdown (Dart has no 0o literals): 0400=256 user-read,
-      // 0200=128 user-write, 0100=64 user-exec, 0040=32 group-read,
-      // 0010=8 group-exec, 0004=4 others-read, 0001=1 others-exec.
-      final bool ur = (mode & 256) != 0;
-      final bool uw = (mode & 128) != 0;
-      final bool ux = (mode & 64) != 0;
-      final bool gr = (mode & 32) != 0;
-      final bool gx = (mode & 8) != 0;
-      final bool or = (mode & 4) != 0;
-      final bool ox = (mode & 1) != 0;
-      f.setReadable(ur, user: true, group: gr, others: or);
-      f.setWritable(uw, user: true, group: false, others: false);
-      f.setExecutable(ux, user: true, group: gx, others: ox);
+      Process.run('chmod', <String>[
+        mode.toRadixString(8),
+        path,
+      ]).then((_) {}, onError: (_) {});
     } catch (_) {}
   }
 }
 
 typedef _ChmodNative = ffi.Int32 Function(
-  ffi.Pointer<ffi.Utf8>,
+  ffi.Pointer<Utf8>,
   ffi.Uint32,
 );
-typedef _ChmodDart = int Function(ffi.Pointer<ffi.Utf8>, int);
+typedef _ChmodDart = int Function(ffi.Pointer<Utf8>, int);
 typedef _LinkNative = ffi.Int32 Function(
-  ffi.Pointer<ffi.Utf8>,
-  ffi.Pointer<ffi.Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
 );
 typedef _LinkDart = int Function(
-  ffi.Pointer<ffi.Utf8>,
-  ffi.Pointer<ffi.Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
 );

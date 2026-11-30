@@ -12,6 +12,7 @@ import 'dart:io';
 
 import '../runtime/rootfs_installer.dart';
 import '../runtime/runtime_config.dart';
+import '../runtime/gpu_acceleration.dart';
 
 /// Lifecycle state of the virtual X server.
 enum X11ServerState { stopped, starting, running, failed }
@@ -40,7 +41,24 @@ class X11Packages {
 
   String? get xvfb => _first('usr/bin/Xvfb usr/local/bin/Xvfb');
   String? get vnc => _first('usr/bin/x11vnc usr/local/bin/x11vnc');
+
+  /// Guest path of the Turnip ICD shipped by `mesa-vulkan-drivers`.
+  String? get turnipIcd => _first(
+    'usr/share/vulkan/icd.d/freedreno_icd.aarch64.json '
+    'usr/share/vulkan/icd.d/freedreno_icd.json',
+  );
+
+  /// Guest path of Zink (Mesa's GL-on-Vulkan driver) used for OpenGL apps.
+  String? get zink => _first(
+    'usr/lib/aarch64-linux-gnu/dri/zink_dri.so '
+    'usr/lib/dri/zink_dri.so '
+    'usr/lib/aarch64-linux-gnu/dri/swrast_dri.so',
+  );
+
   bool get isReady => xvfb != null && vnc != null;
+
+  /// The GPU stack is an optional enhancement: X11 works without it.
+  bool get gpuReady => turnipIcd != null;
 
   String get missingSummary {
     final List<String> missing = <String>[];
@@ -118,6 +136,11 @@ class X11ServerController {
   };
 
   /// Deterministic guest environment passed to `env -i`. No tokens/keys.
+  ///
+  /// Includes the Turnip/Zink variables so GL/Vulkan apps launched by the agent
+  /// (through `codex app-server`) reach the Adreno GPU the same way Termux
+  /// does. They are harmless when the stack is missing (Mesa falls back to
+  /// swrast).
   Map<String, String> get guestEnvironment => <String, String>{
     'HOME': '/root',
     'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
@@ -130,6 +153,7 @@ class X11ServerController {
     'LOGNAME': 'root',
     'DEBIAN_FRONTEND': 'noninteractive',
     'DISPLAY': display,
+    ...gpuEnvironment(turnipIcd: packages.turnipIcd),
   };
 
   List<String> _envEntries(Map<String, String> env) => env.entries
@@ -148,11 +172,19 @@ class X11ServerController {
 
   /// Explicit apt-get script. Exposed so tests can assert it is non-silent
   /// (no `-qq`, no redirect to /dev/null) and contains no secrets.
+  ///
+  /// The GPU packages are the Debian equivalent of Termux' stack: its
+  /// `mesa-vulkan-icd-freedreno` is Turnip, and `zink_dri.so` is the GL bridge.
+  /// Termux cannot be copied into the rootfs because those libraries are built
+  /// against bionic while Debian is glibc; installing Debian's Mesa puts the
+  /// same drivers on the same kernel path (`/dev/kgsl-3d0`).
   String buildInstallScript() => <String>[
     'set -e',
     'export DEBIAN_FRONTEND=noninteractive',
     'apt-get update',
     'apt-get install -y --no-install-recommends xvfb x11vnc xterm',
+    'apt-get install -y --no-install-recommends ${gpuPackages.join(' ')} || \\',
+    '  echo "AVISO: pacotes de GPU nao instalados; segue sem aceleracao 3D"',
   ].join('\n');
 
   /// Exact proot argv used to start the desktop. Exposed for tests.
@@ -202,6 +234,80 @@ class X11ServerController {
     buildInstallScript(),
   ];
 
+  /// Runs the GPU diagnostics inside the guest. Never throws: a failed probe
+  /// is a valid result (`probeError`) and the UI reports it honestly.
+  Future<GpuStatus> probeGpu() async {
+    final File? proot = prootBinary;
+    if (!installer.isInstalled || proot == null) {
+      return const GpuStatus(probeError: 'Ambiente Debian não instalado');
+    }
+    _ensureProotTmpDir();
+    final List<String> command = buildProbeCommand(proot, installer.rootfs);
+    try {
+      final Process process = await Process.start(
+        command.first,
+        command.sublist(1),
+        workingDirectory: baseDir.path,
+        environment: prootEnvironment,
+        runInShell: false,
+      );
+      final StringBuffer out = StringBuffer();
+      final Future<void> stdout = process.stdout
+          .transform(const _LineDecoder())
+          .forEach((String line) {
+            out.writeln(line);
+          });
+      final Future<void> stderr = process.stderr
+          .transform(const _LineDecoder())
+          .forEach(_log);
+      final int code = await process.exitCode.timeout(
+        const Duration(seconds: 30),
+      );
+      await Future.wait<void>(<Future<void>>[stdout, stderr]);
+      final GpuStatus status = parseGpuProbe(out.toString());
+      _log('GPU: ${status.summary}');
+      if (code != 0) {
+        return GpuStatus(
+          deviceNode: status.deviceNode,
+          vulkanLoader: status.vulkanLoader,
+          turnipIcd: status.turnipIcd,
+          zinkDriver: status.zinkDriver,
+          renderer: status.renderer,
+          apiVersion: status.apiVersion,
+          probeError: 'sonda saiu com código $code',
+        );
+      }
+      return status;
+    } catch (error) {
+      _log('GPU: falha na sonda: $error');
+      return GpuStatus(probeError: '$error');
+    }
+  }
+
+  /// Exact proot argv used for the GPU probe. Exposed for tests.
+  List<String> buildProbeCommand(File proot, Directory rootfs) => <String>[
+    proot.path,
+    '--kill-on-exit',
+    '--link2symlink',
+    '-0',
+    '-r',
+    rootfs.path,
+    '-b',
+    '/dev',
+    '-b',
+    '/proc',
+    '-b',
+    '/sys',
+    '-w',
+    OcRuntimeConfig.workspace,
+    '/usr/bin/env',
+    '-i',
+    ..._envEntries(guestEnvironment),
+    '/bin/sh',
+    '-c',
+    buildGpuProbeScript(),
+  ];
+
   /// Installs the guest packages with visible output. Caller shows progress.
   /// Throws [X11ServerException] with the last output lines on failure.
   Future<void> installPackages() async {
@@ -249,7 +355,6 @@ class X11ServerController {
 
   /// Starts Xvfb + x11vnc and waits until the VNC port accepts connections.
   Future<void> start() async {
-    if (_process != null) return;
     final File? proot = prootBinary;
     if (!installer.isInstalled || proot == null) {
       throw const X11ServerException(

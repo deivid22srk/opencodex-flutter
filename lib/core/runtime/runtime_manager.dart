@@ -18,6 +18,7 @@ import '../codex/process_transport.dart';
 import '../config/app_settings.dart';
 import 'rootfs_installer.dart';
 import 'runtime_config.dart';
+import 'gpu_acceleration.dart';
 
 class ProotTransport implements ProcessTransport {
   ProotTransport(
@@ -132,15 +133,13 @@ class ProotTransport implements ProcessTransport {
           cancelOnError: false,
         );
 
-    process.stderr
-        .transform(const _Utf8ChunkDecoder())
-        .listen((String chunk) {
-          _logs.add(chunk);
-          _stderrTail = (_stderrTail + chunk);
-          if (_stderrTail.length > 1200) {
-            _stderrTail = _stderrTail.substring(_stderrTail.length - 1200);
-          }
-        }, cancelOnError: false);
+    process.stderr.transform(const _Utf8ChunkDecoder()).listen((String chunk) {
+      _logs.add(chunk);
+      _stderrTail = (_stderrTail + chunk);
+      if (_stderrTail.length > 1200) {
+        _stderrTail = _stderrTail.substring(_stderrTail.length - 1200);
+      }
+    }, cancelOnError: false);
 
     process.exitCode.then((int code) {
       _process = null;
@@ -182,7 +181,9 @@ class ProotTransport implements ProcessTransport {
         .where((String l) => l.trim().isNotEmpty)
         .join(' | ');
     if (tail.isEmpty) return 'código $code';
-    final String short = tail.length > 300 ? '…${tail.substring(tail.length - 300)}' : tail;
+    final String short = tail.length > 300
+        ? '…${tail.substring(tail.length - 300)}'
+        : tail;
     return 'código $code — $short';
   }
 
@@ -237,9 +238,16 @@ class ProotTransport implements ProcessTransport {
 
 /// Default deterministic non-interactive child environment (BUG-001c) —
 /// single source of truth so tests can assert no secrets hit disk.
+///
+/// The GPU variables are part of the defaults on purpose: `codex app-server`
+/// runs shell commands in this environment, so the agent's own graphical tests
+/// reach the Adreno GPU through the same Zink → Turnip path Termux uses
+/// (see `runtime/gpu_acceleration.dart`). They are inert when the guest has no
+/// Mesa installed.
 Map<String, String> defaultChildEnvironment({
   String? providerKey,
   String? githubToken,
+  String? turnipIcd,
 }) {
   return <String, String>{
     'HOME': '/root',
@@ -253,6 +261,7 @@ Map<String, String> defaultChildEnvironment({
     'SHELL': '/bin/bash',
     'TMPDIR': '/tmp',
     'DEBIAN_FRONTEND': 'noninteractive',
+    ...gpuEnvironment(turnipIcd: turnipIcd),
     if (providerKey != null && providerKey.isNotEmpty)
       OcRuntimeConfig.providerKeyEnv: providerKey,
     if (githubToken != null && githubToken.isNotEmpty)
@@ -270,11 +279,17 @@ Future<Directory> resolveRuntimeBaseDir() async {
 /// the child environment — never on disk or logs).
 Future<ProotTransport> createProotTransport(AppSettings settings) async {
   final Directory base = await resolveRuntimeBaseDir();
+  // Resolve the Turnip ICD once the rootfs exists, so the agent's commands use
+  // the exact guest path (absent on a fresh install → Mesa falls back to swrast).
+  final String? turnipIcd = RootfsInstaller(base).rootfs.existsSync()
+      ? X11Packages(RootfsInstaller(base).rootfs).turnipIcd
+      : null;
   return ProotTransport(
     base,
     childEnvironment: defaultChildEnvironment(
       providerKey: settings.externalProviderKey,
       githubToken: settings.githubToken,
+      turnipIcd: turnipIcd,
     ),
   );
 }

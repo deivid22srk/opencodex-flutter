@@ -10,6 +10,7 @@ import '../../core/x11/rfb_client.dart';
 import '../../core/x11/rfb_protocol.dart';
 import '../../core/x11/x11_provider.dart';
 import '../../core/x11/x11_server.dart';
+import '../../core/runtime/gpu_acceleration.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/theme.dart';
@@ -77,6 +78,8 @@ class _X11ScreenState extends ConsumerState<X11Screen> {
           ),
           const SizedBox(height: OcSpace.lg),
           _ServerCard(state: state, colors: c, strings: s),
+          const SizedBox(height: OcSpace.md),
+          _GpuCard(state: state, colors: c, strings: s),
           const SizedBox(height: OcSpace.md),
           _ConnectionCard(
             state: state,
@@ -267,6 +270,109 @@ class _ServerCard extends ConsumerWidget {
               child: Text(strings.close),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// GPU card: shows whether the guest reached hardware Turnip via Zink (the
+/// same mechanism Termux uses) or fell back to software rendering.
+class _GpuCard extends ConsumerWidget {
+  const _GpuCard({
+    required this.state,
+    required this.colors,
+    required this.strings,
+  });
+
+  final X11State state;
+  final OcColors colors;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final GpuStatus gpu = state.gpu;
+    final bool ready = gpu.hardwareReady;
+    final bool vulkanOnly = !ready && gpu.vulkanReady;
+    final Color tone = ready
+        ? colors.success
+        : vulkanOnly
+        ? colors.warning
+        : colors.textTertiary;
+
+    return _card(
+      colors: colors,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                ready
+                    ? Icons.memory_rounded
+                    : vulkanOnly
+                    ? Icons.warning_amber_rounded
+                    : Icons.developer_board_outlined,
+                size: 18,
+                color: tone,
+              ),
+              const SizedBox(width: OcSpace.sm),
+              Expanded(
+                child: Text(
+                  strings.x11GpuTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: OcSpace.sm),
+          Text(
+            gpu.summary,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tone),
+          ),
+          if (gpu.renderer != null)
+            Text(gpu.renderer!, style: Theme.of(context).textTheme.bodySmall),
+          if (gpu.apiVersion != null)
+            Text(
+              'Vulkan ${gpu.apiVersion}',
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colors.textSecondary),
+            ),
+          if (gpu.probeError != null) ...<Widget>[
+            const SizedBox(height: OcSpace.sm),
+            Text(
+              gpu.probeError!,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colors.danger),
+            ),
+          ],
+          const SizedBox(height: OcSpace.sm),
+          Text(
+            strings.x11GpuHint,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.textSecondary),
+          ),
+          const SizedBox(height: OcSpace.md),
+          Wrap(
+            spacing: OcSpace.sm,
+            runSpacing: OcSpace.sm,
+            children: <Widget>[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.speed_rounded, size: 18),
+                label: Text(strings.x11GpuProbe),
+                onPressed: state.probingGpu
+                    ? null
+                    : () => ref.read(x11Provider.notifier).probeGpu(),
+              ),
+              if (state.probingGpu)
+                SizedBox(
+                  width: 120,
+                  child: LinearProgressIndicator(
+                    backgroundColor: colors.surfaceOverlay,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

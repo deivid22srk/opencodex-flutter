@@ -162,6 +162,9 @@ class AppStrings {
   String get x11AgentHint => get('x11AgentHint');
   String get x11Limitations => get('x11Limitations');
   String get x11Logs => get('x11Logs');
+  String get x11GpuTitle => get('x11GpuTitle');
+  String get x11GpuProbe => get('x11GpuProbe');
+  String get x11GpuHint => get('x11GpuHint');
 
   static const Map<String, String> _pt = <String, String>{
     'appName': 'OpenCodex',
@@ -302,6 +305,13 @@ class AppStrings {
         '(Mesa/llvmpipe). Apps podem precisar de bibliotecas apt extras. '
         'O VNC escuta apenas em 127.0.0.1:5900 dentro do app.',
     'x11Logs': 'Logs do servidor',
+    'x11GpuTitle': 'Aceleração 3D (GPU)',
+    'x11GpuProbe': 'Testar GPU',
+    'x11GpuHint':
+        'Mesmo caminho do Termux: Zink (OpenGL) → Turnip (Vulkan) → Adreno via '
+        '/dev/kgsl-3d0. Termux usa bibliotecas bionic; aqui o rootfs Debian é '
+        'glibc, então usamos o Mesa do Debian com os mesmos drivers. Sem '
+        'aceleração, o Mesa cai para software (llvmpipe).',
   };
 
   static const Map<String, String> _en = <String, String>{
@@ -445,6 +455,13 @@ class AppStrings {
         '(Mesa/llvmpipe). Apps may need extra apt libraries. VNC only listens '
         'on 127.0.0.1:5900 inside the app.',
     'x11Logs': 'Server logs',
+    'x11GpuTitle': '3D acceleration (GPU)',
+    'x11GpuProbe': 'Test GPU',
+    'x11GpuHint':
+        'Same path as Termux: Zink (OpenGL) → Turnip (Vulkan) → Adreno through '
+        '/dev/kgsl-3d0. Termux ships bionic libraries; this Debian rootfs is '
+        'glibc, so we install Debian Mesa with the same drivers. Without '
+        'acceleration Mesa falls back to software (llvmpipe).',
   };
 }
 

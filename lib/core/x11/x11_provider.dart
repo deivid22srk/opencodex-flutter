@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../runtime/rootfs_installer.dart';
 import '../runtime/runtime_manager.dart';
+import '../runtime/gpu_acceleration.dart';
 import 'rfb_client.dart';
 import 'rfb_protocol.dart';
 import 'x11_server.dart';
@@ -27,6 +28,8 @@ class X11State {
     this.host = '127.0.0.1',
     this.port = 5900,
     this.error,
+    this.gpu = const GpuStatus(),
+    this.probingGpu = false,
   });
 
   final X11ServerState serverState;
@@ -38,6 +41,10 @@ class X11State {
   final String host;
   final int port;
   final String? error;
+
+  /// Latest GPU probe (Turnip/Zink). `GpuStatus()` means "not probed yet".
+  final GpuStatus gpu;
+  final bool probingGpu;
 
   bool get serverRunning => serverState == X11ServerState.running;
 
@@ -53,6 +60,8 @@ class X11State {
     int? port,
     String? error,
     bool clearError = false,
+    GpuStatus? gpu,
+    bool? probingGpu,
   }) {
     return X11State(
       serverState: serverState ?? this.serverState,
@@ -64,6 +73,8 @@ class X11State {
       host: host ?? this.host,
       port: port ?? this.port,
       error: clearError ? null : (error ?? this.error),
+      gpu: gpu ?? this.gpu,
+      probingGpu: probingGpu ?? this.probingGpu,
     );
   }
 }
@@ -93,7 +104,10 @@ class X11Controller extends AsyncNotifier<X11State> {
       server.dispose();
     });
     final RootfsInstaller installer = RootfsInstaller(base);
-    return X11State(packagesReady: X11Packages(installer.rootfs).isReady);
+    return X11State(
+      packagesReady: X11Packages(installer.rootfs).isReady,
+      gpu: GpuStatus(deviceNode: hostHasKgsl()),
+    );
   }
 
   X11State get _current => state.value ?? const X11State();
@@ -180,11 +194,22 @@ class X11Controller extends AsyncNotifier<X11State> {
           packagesReady: true,
         ),
       );
+      // Auto-detect the GPU stack once the desktop is up, so the user sees
+      // whether they got hardware Turnip or software rendering.
+      unawaited(probeGpu());
     } catch (error) {
       _update(
         _current.copyWith(serverState: X11ServerState.failed, error: '$error'),
       );
     }
+  }
+
+  /// Runs the Turnip/Zink diagnostics inside the guest and stores the result.
+  Future<void> probeGpu() async {
+    final X11ServerController controller = server;
+    _update(_current.copyWith(probingGpu: true));
+    final GpuStatus status = await controller.probeGpu();
+    _update(_current.copyWith(gpu: status, probingGpu: false));
   }
 
   Future<void> stopServer() async {

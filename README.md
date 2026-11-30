@@ -31,6 +31,9 @@ apenas chat, cards de comando, diffs e aprovações.
 - **Ambiente gráfico X11**: Xvfb + VNC no rootfs e um botão no chat abre uma
   tela com a imagem ao vivo e toque/teclado — a IA pode testar apps gráficos
   com `DISPLAY=:99` ([guia](docs/x11.md))
+- **Aceleração 3D real (Turnip + Zink)**: mesmo caminho que o Termux usa —
+  Zink (OpenGL) → Turnip (Vulkan) → Adreno via `/dev/kgsl-3d0`, com
+  diagnóstico honesto na tela X11 ([guia](docs/gpu-3d.md))
 - Temas Escuro/Claro/AMOLED/Sistema com acento configurável, pt-BR e English
 - Transporte secundário OpenAI-compatível para `exec` (tarefa única) e desktop
 

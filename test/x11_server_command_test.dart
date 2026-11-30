@@ -44,6 +44,30 @@ void main() {
     expect(script, isNot(contains('GITHUB_TOKEN')));
   });
 
+  test('install script also brings the Termux-equivalent GPU stack', () {
+    final String script = controller.buildInstallScript();
+    expect(script, contains('mesa-vulkan-drivers')); // Turnip
+    expect(script, contains('libgl1-mesa-dri')); // Zink
+    expect(script, contains('libvulkan1'));
+    // Failure of the optional GPU step must not abort the X11 install.
+    expect(script, contains('AVISO'));
+  });
+
+  test('guest environment exposes the GPU path without secrets', () {
+    final Map<String, String> env = controller.guestEnvironment;
+    expect(env['MESA_LOADER_DRIVER_OVERRIDE'], 'zink');
+    expect(env['VK_ICD_FILENAMES'], contains('freedreno'));
+  });
+
+  test('GPU probe argv only binds /dev and reads the guest', () {
+    final File proot = File('${tmp.path}/proot/libproot.so');
+    final Directory rootfs = Directory('${tmp.path}/rootfs');
+    final List<String> command = controller.buildProbeCommand(proot, rootfs);
+    expect(command, contains('/bin/sh'));
+    expect(command.last, contains('/dev/kgsl-3d0'));
+    expect(command.any((String a) => a.startsWith('GITHUB_TOKEN=')), isFalse);
+  });
+
   test('proot argv uses rootfs, workspace, env -i and /bin/sh -c', () {
     final File proot = File('${tmp.path}/proot/libproot.so');
     final Directory rootfs = Directory('${tmp.path}/rootfs');
@@ -92,5 +116,20 @@ void main() {
     expect(packages.vnc, '/usr/bin/x11vnc');
     expect(packages.isReady, isTrue);
     expect(packages.missingSummary, '');
+    // GPU is optional: X11 readiness must not depend on it.
+    expect(packages.gpuReady, isFalse);
+  });
+
+  test('package probe detects the Turnip ICD when Mesa is installed', () async {
+    final File icd = File(
+      '${tmp.path}/rootfs/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json',
+    );
+    await icd.create(recursive: true);
+    final X11Packages packages = controller.packages();
+    expect(
+      packages.turnipIcd,
+      '/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json',
+    );
+    expect(packages.gpuReady, isTrue);
   });
 }

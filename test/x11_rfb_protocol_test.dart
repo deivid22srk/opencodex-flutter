@@ -25,9 +25,11 @@ void main() {
       expect(bytes[5], 24); // depth
       expect(bytes[6], 0); // little endian
       expect(bytes[7], 1); // true colour
-      expect(bytes[10], 16); // red shift
-      expect(bytes[11], 8); // green shift
-      expect(bytes[12], 0); // blue shift
+      // PixelFormat starts at byte 4: 4x uint16 maxima (bytes 8..13),
+      // then the three shifts at bytes 14..16.
+      expect(bytes[14], 16); // red shift
+      expect(bytes[15], 8); // green shift
+      expect(bytes[16], 0); // blue shift
       expect(PixelFormat.fromBytes(bytes.sublist(4)), PixelFormat.x11Bgrx32);
     });
 

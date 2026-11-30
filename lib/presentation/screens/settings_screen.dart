@@ -1,0 +1,399 @@
+/// Settings screen: Geral (tema/acento/idioma), Modelos, Provedor externo,
+/// GitHub, Notificações, Avançado (logs/exports), Sobre.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/providers.dart';
+import '../../core/config/app_settings.dart';
+import '../../design_system/oc_dimens.dart';
+import '../../design_system/oc_palette.dart';
+import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
+import '../widgets/common.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    final AppStrings s = context.s;
+    final AppSettings settings = ref.watch(settingsProvider);
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: ListView(
+        padding: const EdgeInsets.all(OcSpace.lg),
+        children: <Widget>[
+          Text(s.settings, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: OcSpace.lg),
+
+          // ---------------- Aparência ----------------
+          _Section(
+            title: s.theme,
+            colors: c,
+            children: <Widget>[
+              SegmentedButton<OcThemeMode>(
+                segments: <ButtonSegment<OcThemeMode>>[
+                  ButtonSegment<OcThemeMode>(
+                    value: OcThemeMode.dark,
+                    icon: const Icon(Icons.dark_mode_outlined, size: 16),
+                    label: Text(s.dark),
+                  ),
+                  ButtonSegment<OcThemeMode>(
+                    value: OcThemeMode.light,
+                    icon: const Icon(Icons.light_mode_outlined, size: 16),
+                    label: Text(s.light),
+                  ),
+                  ButtonSegment<OcThemeMode>(
+                    value: OcThemeMode.amoled,
+                    icon: const Icon(Icons.contrast, size: 16),
+                    label: Text(s.amoled),
+                  ),
+                  ButtonSegment<OcThemeMode>(
+                    value: OcThemeMode.system,
+                    icon: const Icon(Icons.settings_suggest_outlined, size: 16),
+                    label: Text(s.system),
+                  ),
+                ],
+                selected: <OcThemeMode>{settings.themeMode},
+                onSelectionChanged: (Set<OcThemeMode> sel) =>
+                    _update((AppSettings st) => st.themeMode = sel.first),
+              ),
+              const SizedBox(height: OcSpace.md),
+              Wrap(
+                spacing: 10,
+                children: <Widget>[
+                  for (final (String, Color) accent in ocAccentChoices)
+                    GestureDetector(
+                      onTap: () =>
+                          _update((AppSettings st) => st.accentKey = accent.$1),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: accent.$2,
+                          shape: BoxShape.circle,
+                          border: settings.accentKey == accent.$1
+                              ? Border.all(color: c.textPrimary, width: 2.5)
+                              : Border.all(color: c.border, width: 1),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: OcSpace.md),
+              SettingsTile(
+                title: s.language,
+                icon: Icons.language_rounded,
+                subtitle: settings.language == 'en'
+                    ? 'English'
+                    : settings.language == 'pt'
+                    ? 'Português (Brasil)'
+                    : 'Sistema',
+                trailing: PopupMenuButton<String>(
+                  initialValue: settings.language,
+                  onSelected: (String v) =>
+                      _update((AppSettings st) => st.language = v),
+                  itemBuilder: (BuildContext ctx) =>
+                      const <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(
+                          value: 'system',
+                          child: Text('Sistema'),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'pt',
+                          child: Text('Português (Brasil)'),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'en',
+                          child: Text('English'),
+                        ),
+                      ],
+                  icon: const Icon(Icons.expand_more_rounded, size: 20),
+                ),
+              ),
+            ],
+          ),
+
+          // ---------------- Modelos ----------------
+          _Section(
+            title: s.model,
+            colors: c,
+            children: <Widget>[
+              SettingsTile(
+                title: s.model,
+                icon: Icons.psychology_outlined,
+                subtitle: settings.defaultModel,
+                trailing: const Icon(Icons.expand_more_rounded, size: 20),
+                onTap: () => _editText(
+                  context.s.model,
+                  settings.defaultModel,
+                  (AppSettings st, String v) => st.defaultModel = v,
+                ),
+              ),
+              SettingsTile(
+                title: s.reasoningEffort,
+                icon: Icons.speed_outlined,
+                subtitle: settings.reasoningEffort,
+                trailing: const Icon(Icons.expand_more_rounded, size: 20),
+                onTap: () => _editText(
+                  context.s.reasoningEffort,
+                  settings.reasoningEffort,
+                  (AppSettings st, String v) => st.reasoningEffort = v,
+                ),
+              ),
+              SettingsTile(
+                title: 'Pesquisa na web',
+                icon: Icons.travel_explore_rounded,
+                subtitle: 'Ferramenta opcional quando suportada pelo provedor',
+                trailing: Switch(
+                  value: settings.webSearchEnabled,
+                  onChanged: (bool v) =>
+                      _update((AppSettings st) => st.webSearchEnabled = v),
+                ),
+              ),
+            ],
+          ),
+
+          // ---------------- Provedor externo ----------------
+          _Section(
+            title: 'Provedor externo (OpenAI-compatível)',
+            colors: c,
+            children: <Widget>[
+              SettingsTile(
+                title: 'Base URL',
+                icon: Icons.link_rounded,
+                subtitle: settings.compatBaseUrl ?? 'https://api.openai.com/v1',
+                onTap: () => _editText(
+                  'Base URL',
+                  settings.compatBaseUrl ?? 'https://api.openai.com/v1',
+                  (AppSettings st, String v) => st.compatBaseUrl = v,
+                ),
+              ),
+              SettingsTile(
+                title: 'Modelo (compat)',
+                icon: Icons.dns_outlined,
+                subtitle: settings.compatModel ?? 'gpt-5-codex',
+                onTap: () => _editText(
+                  'Modelo (compat)',
+                  settings.compatModel ?? 'gpt-5-codex',
+                  (AppSettings st, String v) => st.compatModel = v,
+                ),
+              ),
+              SettingsTile(
+                title: 'Chave de API',
+                icon: Icons.key_rounded,
+                subtitle:
+                    (settings.externalProviderKey != null ||
+                        settings.compatApiKey != null)
+                    ? 'configurada (armazenamento seguro)'
+                    : 'não configurada',
+                onTap: () => _editSecret('Chave de API'),
+              ),
+              SettingsTile(
+                title: 'Provedores no config.toml',
+                icon: Icons.list_alt_rounded,
+                subtitle: '${settings.externalProviders.length} provedor(es)',
+                onTap: _showProviders,
+              ),
+            ],
+          ),
+
+          // ---------------- GitHub ----------------
+          _Section(
+            title: 'GitHub',
+            colors: c,
+            children: <Widget>[
+              SettingsTile(
+                title: 'Token (GITHUB_TOKEN do ambiente)',
+                icon: Icons.account_circle_outlined,
+                subtitle: settings.githubToken != null
+                    ? 'configurado'
+                    : 'não configurado',
+                onTap: () => _editSecret('GitHub token'),
+              ),
+            ],
+          ),
+
+          // ---------------- Notificações ----------------
+          _Section(
+            title: s.notifications,
+            colors: c,
+            children: <Widget>[
+              SettingsTile(
+                title: 'Notificar fim de turno',
+                icon: Icons.notifications_outlined,
+                trailing: Switch(
+                  value: settings.notifyOnTurnComplete,
+                  onChanged: (bool v) =>
+                      _update((AppSettings st) => st.notifyOnTurnComplete = v),
+                ),
+              ),
+            ],
+          ),
+
+          // ---------------- Sobre ----------------
+          _Section(
+            title: 'Sobre',
+            colors: c,
+            children: <Widget>[
+              const SettingsTile(
+                title: 'OpenCodex Flutter',
+                subtitle:
+                    'v0.1.0 · UI em Flutter sobre o core oficial do Codex '
+                    '(app-server rust-v0.172.0 em proot). MIT.',
+                icon: Icons.info_outline_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: OcSpace.xxxl),
+        ],
+      ),
+    );
+  }
+
+  void _update(void Function(AppSettings) mutate) {
+    final AppSettings settings = ref.read(settingsProvider);
+    mutate(settings);
+    ref.read(settingsProvider.notifier).state = settings;
+    SettingsStore(ref.read(prefsProvider)).save(settings);
+    setState(() {});
+  }
+
+  Future<void> _editText(
+    String title,
+    String initial,
+    void Function(AppSettings, String) apply,
+  ) async {
+    final TextEditingController ctrl = TextEditingController(text: initial);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: ctrl, autofocus: true),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(context.s.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              _update((AppSettings st) => apply(st, ctrl.text.trim()));
+              Navigator.of(ctx).pop();
+            },
+            child: Text(context.s.save),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editSecret(String title) async {
+    final TextEditingController ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: InputDecoration(hintText: 'valor secreto'),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(context.s.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              final String value = ctrl.text.trim();
+              _update((AppSettings st) {
+                if (title == 'GitHub token') {
+                  st.githubToken = value.isEmpty ? null : value;
+                } else {
+                  st.externalProviderKey = value.isEmpty ? null : value;
+                  st.compatApiKey = value.isEmpty ? null : value;
+                }
+              });
+              Navigator.of(ctx).pop();
+            },
+            child: Text(context.s.save),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showProviders() {
+    final AppSettings settings = ref.read(settingsProvider);
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('model_providers'),
+        content: settings.externalProviders.isEmpty
+            ? const Text(
+                'Nenhum provedor customizado. A chave externa é injetada via env OPENCODEX_PROVIDER_KEY no config.toml do runtime.',
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final ProviderConfig p in settings.externalProviders)
+                    ListTile(
+                      dense: true,
+                      title: Text(p.name),
+                      subtitle: Text('${p.baseUrl} · ${p.model}'),
+                    ),
+                ],
+              ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(context.s.close),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.colors,
+    required this.children,
+  });
+  final String title;
+  final OcColors colors;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SectionHeader(
+          title: title,
+          padding: const EdgeInsets.fromLTRB(0, OcSpace.xl, 0, OcSpace.sm),
+        ),
+        Container(
+          padding: const EdgeInsets.all(OcSpace.lg),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(OcRadius.lg),
+            border: Border.all(color: colors.border),
+          ),
+          child: Column(children: children),
+        ),
+      ],
+    );
+  }
+}

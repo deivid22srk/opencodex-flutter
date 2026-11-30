@@ -1,0 +1,290 @@
+/// App strings (pt-BR and en) — hand-rolled l10n: zero codegen, compile-time
+/// safety, testable. Material widget localization still uses
+/// flutter_localizations + intl.
+library;
+
+import 'package:flutter/material.dart';
+
+class AppStrings {
+  const AppStrings._(this._m);
+  final Map<String, String> _m;
+
+  static const AppStrings pt = AppStrings._(_pt);
+  static const AppStrings en = AppStrings._(_en);
+
+  static AppStrings of(Locale? locale) {
+    if (locale?.languageCode == 'en') return AppStrings.en;
+    return AppStrings.pt; // pt-BR is the primary locale
+  }
+
+  String get(String key) => _m[key] ?? _en[key] ?? key;
+
+  // Generic
+  String get appName => get('appName');
+  String get cancel => get('cancel');
+  String get confirm => get('confirm');
+  String get delete => get('delete');
+  String get rename => get('rename');
+  String get fork => get('fork');
+  String get save => get('save');
+  String get close => get('close');
+  String get retry => get('retry');
+  String get error => get('error');
+  String get loading => get('loading');
+  String get send => get('send');
+  String get stop => get('stop');
+  String get search => get('search');
+
+  // Home
+  String get homeTitle => get('homeTitle');
+  String get newThread => get('newThread');
+  String get recentThreads => get('recentThreads');
+  String get emptyThreadsTitle => get('emptyThreadsTitle');
+  String get emptyThreadsBody => get('emptyThreadsBody');
+  String get oneShotTask => get('oneShotTask');
+
+  // Onboarding
+  String get onboardWelcomeTitle => get('onboardWelcomeTitle');
+  String get onboardWelcomeBody => get('onboardWelcomeBody');
+  String get onboardSetup => get('onboardSetup');
+  String get onboardSetupBody => get('onboardSetupBody');
+  String get onboardKeyTitle => get('onboardKeyTitle');
+  String get onboardKeyBody => get('onboardKeyBody');
+  String get apiKeyHint => get('apiKeyHint');
+  String get start => get('start');
+  String get skip => get('skip');
+
+  // Chat
+  String get composerHint => get('composerHint');
+  String get queuedMessage => get('queuedMessage');
+  String get interrupt => get('interrupt');
+  String get thinking => get('thinking');
+  String get reasoning => get('reasoning');
+  String get command => get('command');
+  String get fileChange => get('fileChange');
+  String get output => get('output');
+  String get exitCode => get('exitCode');
+  String get approvals => get('approvals');
+  String get approve => get('approve');
+  String get approveAlways => get('approveAlways');
+  String get decline => get('decline');
+  String get diff => get('diff');
+  String get review => get('review');
+  String get compact => get('compact');
+  String get status => get('status');
+  String get files => get('files');
+  String get terminal => get('terminal');
+  String get runtime => get('runtime');
+  String get mcp => get('mcp');
+  String get settings => get('settings');
+  String get theme => get('theme');
+  String get accentColor => get('accentColor');
+  String get dark => get('dark');
+  String get light => get('light');
+  String get amoled => get('amoled');
+  String get system => get('system');
+  String get language => get('language');
+  String get model => get('model');
+  String get reasoningEffort => get('reasoningEffort');
+  String get sandboxMode => get('sandboxMode');
+  String get approvalPolicy => get('approvalPolicy');
+  String get notifications => get('notifications');
+  String get advanced => get('advanced');
+  String get installRuntime => get('installRuntime');
+  String get installing => get('installing');
+  String get startRuntime => get('startRuntime');
+  String get stopRuntime => get('stopRuntime');
+  String get runtimeRunning => get('runtimeRunning');
+  String get runtimeReady => get('runtimeReady');
+  String get addServer => get('addServer');
+  String get serverName => get('serverName');
+  String get serverUrl => get('serverUrl');
+  String get venv => get('venv');
+  String get newEnv => get('newEnv');
+  String get envActive => get('envActive');
+  String get envIdle => get('envIdle');
+  String get exportConversation => get('exportConversation');
+  String get clearConversation => get('clearConversation');
+  String get commandPalette => get('commandPalette');
+  String get onboardingNext => get('onboardingNext');
+  String get emptyChatTitle => get('emptyChatTitle');
+  String get emptyChatBody => get('emptyChatBody');
+
+  static const Map<String, String> _pt = <String, String>{
+    'appName': 'OpenCodex',
+    'cancel': 'Cancelar',
+    'confirm': 'Confirmar',
+    'delete': 'Apagar',
+    'rename': 'Renomear',
+    'fork': 'Bifurcar',
+    'save': 'Salvar',
+    'close': 'Fechar',
+    'retry': 'Tentar novamente',
+    'error': 'Erro',
+    'loading': 'Carregando…',
+    'send': 'Enviar',
+    'stop': 'Parar',
+    'search': 'Buscar',
+    'homeTitle': 'OpenCodex',
+    'newThread': 'Nova conversa',
+    'recentThreads': 'Conversas recentes',
+    'emptyThreadsTitle': 'Vamos começar',
+    'emptyThreadsBody': 'Crie uma conversa e o agente cuida do resto — comandos, edições e diffs aparecem aqui.',
+    'oneShotTask': 'Tarefa única (exec)',
+    'onboardWelcomeTitle': 'Codex no seu bolso',
+    'onboardWelcomeBody': 'O agente Codex oficial roda em um ambiente Debian isolado dentro do app. Sem terminal visível.',
+    'onboardSetup': 'Preparar ambiente',
+    'onboardSetupBody':
+        'Baixa o rootfs (~70 MB) e o binário oficial do Codex. Use Wi-Fi.',
+    'onboardKeyTitle': 'Conectar',
+    'onboardKeyBody': 'Entre com a chave da API ou faça login com ChatGPT depois, nas configurações.',
+    'apiKeyHint': 'Chave de API (sk-…)',
+    'start': 'Começar',
+    'skip': 'Pular',
+    'composerHint': 'Peça qualquer coisa · / comandos · @ arquivos',
+    'queuedMessage': 'Mensagem na fila',
+    'interrupt': 'Interromper',
+    'thinking': 'pensando…',
+    'reasoning': 'Raciocínio',
+    'command': 'Comando',
+    'fileChange': 'Alterações de arquivo',
+    'output': 'Saída',
+    'exitCode': 'código',
+    'approvals': 'Aprovações',
+    'approve': 'Aprovar uma vez',
+    'approveAlways': 'Aprovar nesta sessão',
+    'decline': 'Negar',
+    'diff': 'Diff',
+    'review': 'Revisar',
+    'compact': 'Compactar contexto',
+    'status': 'Status',
+    'files': 'Arquivos',
+    'terminal': 'Terminal',
+    'runtime': 'Ambiente',
+    'mcp': 'Servidores MCP',
+    'settings': 'Configurações',
+    'theme': 'Tema',
+    'accentColor': 'Cor de destaque',
+    'dark': 'Escuro',
+    'light': 'Claro',
+    'amoled': 'AMOLED',
+    'system': 'Sistema',
+    'language': 'Idioma',
+    'model': 'Modelo',
+    'reasoningEffort': 'Esforço de raciocínio',
+    'sandboxMode': 'Sandbox',
+    'approvalPolicy': 'Política de aprovação',
+    'notifications': 'Notificações',
+    'advanced': 'Avançado',
+    'installRuntime': 'Instalar ambiente',
+    'installing': 'Instalando…',
+    'startRuntime': 'Ligar ambiente',
+    'stopRuntime': 'Desligar ambiente',
+    'runtimeRunning': 'Ligado',
+    'runtimeReady': 'Desligado',
+    'addServer': 'Adicionar servidor',
+    'serverName': 'Nome',
+    'serverUrl': 'URL do servidor',
+    'venv': 'Ambientes de execução',
+    'newEnv': 'Novo ambiente',
+    'envActive': 'Ligado',
+    'envIdle': 'Desligado',
+    'exportConversation': 'Exportar conversa',
+    'clearConversation': 'Limpar conversa',
+    'commandPalette': 'Paleta de comandos',
+    'onboardingNext': 'Continuar',
+    'emptyChatTitle': 'O que vamos construir?',
+    'emptyChatBody': 'Peça uma tarefa ao agente. Ele executa comandos, edita arquivos e mostra os diffs aqui.',
+  };
+
+  static const Map<String, String> _en = <String, String>{
+    'appName': 'OpenCodex',
+    'cancel': 'Cancel',
+    'confirm': 'Confirm',
+    'delete': 'Delete',
+    'rename': 'Rename',
+    'fork': 'Fork',
+    'save': 'Save',
+    'close': 'Close',
+    'retry': 'Retry',
+    'error': 'Error',
+    'loading': 'Loading…',
+    'send': 'Send',
+    'stop': 'Stop',
+    'search': 'Search',
+    'homeTitle': 'OpenCodex',
+    'newThread': 'New thread',
+    'recentThreads': 'Recent threads',
+    'emptyThreadsTitle': 'Let’s build',
+    'emptyThreadsBody': 'Start a thread and the agent does the rest — commands, edits and diffs show up here.',
+    'oneShotTask': 'One-shot task (exec)',
+    'onboardWelcomeTitle': 'Codex in your pocket',
+    'onboardWelcomeBody': 'The official Codex agent runs inside an isolated Debian environment in the app. No visible terminal.',
+    'onboardSetup': 'Set up runtime',
+    'onboardSetupBody': 'Downloads the rootfs (~70 MB) and the official Codex binary. Use Wi-Fi.',
+    'onboardKeyTitle': 'Connect',
+    'onboardKeyBody':
+        'Enter an API key or log in with ChatGPT later in Settings.',
+    'apiKeyHint': 'API key (sk-…)',
+    'start': 'Get started',
+    'skip': 'Skip',
+    'composerHint': 'Ask anything · / commands · @ files',
+    'queuedMessage': 'Message queued',
+    'interrupt': 'Interrupt',
+    'thinking': 'thinking…',
+    'reasoning': 'Reasoning',
+    'command': 'Command',
+    'fileChange': 'File change',
+    'output': 'Output',
+    'exitCode': 'code',
+    'approvals': 'Approvals',
+    'approve': 'Approve once',
+    'approveAlways': 'Approve for session',
+    'decline': 'Decline',
+    'diff': 'Diff',
+    'review': 'Review',
+    'compact': 'Compact context',
+    'status': 'Status',
+    'files': 'Files',
+    'terminal': 'Terminal',
+    'runtime': 'Runtime',
+    'mcp': 'MCP servers',
+    'settings': 'Settings',
+    'theme': 'Theme',
+    'accentColor': 'Accent color',
+    'dark': 'Dark',
+    'light': 'Light',
+    'amoled': 'AMOLED',
+    'system': 'System',
+    'language': 'Language',
+    'model': 'Model',
+    'reasoningEffort': 'Reasoning effort',
+    'sandboxMode': 'Sandbox',
+    'approvalPolicy': 'Approval policy',
+    'notifications': 'Notifications',
+    'advanced': 'Advanced',
+    'installRuntime': 'Install runtime',
+    'installing': 'Installing…',
+    'startRuntime': 'Start runtime',
+    'stopRuntime': 'Stop runtime',
+    'runtimeRunning': 'Running',
+    'runtimeReady': 'Stopped',
+    'addServer': 'Add server',
+    'serverName': 'Name',
+    'serverUrl': 'Server URL',
+    'venv': 'Execution environments',
+    'newEnv': 'New environment',
+    'envActive': 'On',
+    'envIdle': 'Off',
+    'exportConversation': 'Export conversation',
+    'clearConversation': 'Clear conversation',
+    'commandPalette': 'Command palette',
+    'onboardingNext': 'Continue',
+    'emptyChatTitle': 'What should we build?',
+    'emptyChatBody': 'Give the agent a task. It runs commands, edits files and shows the diffs here.',
+  };
+}
+
+extension AppStringsContext on BuildContext {
+  AppStrings get s => AppStrings.of(Localizations.maybeLocaleOf(this));
+}

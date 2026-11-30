@@ -1,0 +1,264 @@
+/// Runtime screen: the virtual environment (rootfs + proot + Codex) —
+/// install, power on/off, packages (versions) and logs.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/providers.dart';
+import '../../core/runtime/runtime_config.dart';
+import '../../design_system/oc_dimens.dart';
+import '../../design_system/oc_palette.dart';
+import '../../design_system/oc_typography.dart';
+import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
+
+class RuntimeScreen extends ConsumerWidget {
+  const RuntimeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final OcColors c = context.oc;
+    final AppStrings s = context.s;
+    final RuntimeState runtime =
+        ref.watch(runtimeProvider).value ?? const RuntimeState();
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: ListView(
+        padding: const EdgeInsets.all(OcSpace.lg),
+        children: <Widget>[
+          Text(s.runtime, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: OcSpace.sm),
+          Text(
+            'Ambiente Debian arm64 em proot com o binário oficial do Codex '
+            '(${OcRuntimeConfig.codexVersion}). Isolamento: rootfs próprio; '
+            'as barreiras humanas são as aprovações na UI.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: OcSpace.lg),
+          _StatusCard(runtime: runtime, colors: c),
+          const SizedBox(height: OcSpace.lg),
+          _PackagesCard(colors: c),
+          const SizedBox(height: OcSpace.lg),
+          _LogsCard(runtime: runtime, colors: c),
+          const SizedBox(height: OcSpace.xxxl),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusCard extends ConsumerWidget {
+  const _StatusCard({required this.runtime, required this.colors});
+  final RuntimeState runtime;
+  final OcColors colors;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppStrings s = context.s;
+    final RuntimeStatus status = runtime.status;
+    final RuntimeInstalling? inst = status is RuntimeInstalling ? status : null;
+    final RuntimeError? err = status is RuntimeError ? status : null;
+    final bool running = status is RuntimeRunning;
+    final bool installing = inst != null;
+    final bool notInstalled = status is RuntimeNotInstalled;
+    final bool errored = err != null;
+
+    return Container(
+      padding: const EdgeInsets.all(OcSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(OcRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: running
+                      ? colors.success
+                      : errored
+                      ? colors.danger
+                      : installing
+                      ? colors.info
+                      : colors.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                running
+                    ? s.runtimeRunning
+                    : installing
+                    ? '${s.installing} ${(inst.fraction * 100).toStringAsFixed(0)}%'
+                    : notInstalled
+                    ? 'Não instalado'
+                    : errored
+                    ? err.message
+                    : s.runtimeReady,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Spacer(),
+              if (running)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.power_settings_new_rounded, size: 18),
+                  label: Text(s.stopRuntime),
+                  onPressed: () => ref.read(runtimeProvider.notifier).stop(),
+                )
+              else if (!installing)
+                FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: Text(notInstalled ? s.installRuntime : s.startRuntime),
+                  onPressed: () async {
+                    final RuntimeController controller = ref.read(
+                      runtimeProvider.notifier,
+                    );
+                    if (notInstalled) {
+                      await controller.install();
+                    }
+                    try {
+                      await controller.start();
+                    } catch (e) {
+                      // state updated by controller
+                    }
+                  },
+                ),
+            ],
+          ),
+          if (installing) ...<Widget>[
+            const SizedBox(height: OcSpace.md),
+            LinearProgressIndicator(
+              value: inst.fraction,
+              backgroundColor: colors.surfaceOverlay,
+            ),
+            const SizedBox(height: 4),
+            Text(inst.stepLabel, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PackagesCard extends StatelessWidget {
+  const _PackagesCard({required this.colors});
+  final OcColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(OcSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(OcRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Pacotes', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: OcSpace.sm),
+          _PackageRow(
+            name: 'rootfs-debian-arm64',
+            version: 'rootfs-v1 (trixie minbase)',
+            colors: colors,
+          ),
+          _PackageRow(
+            name: 'proot',
+            version: 'Termux bundle (libproot.so + loader)',
+            colors: colors,
+          ),
+          _PackageRow(
+            name: 'codex app-server',
+            version: 'rust-v${OcRuntimeConfig.codexVersion} (musl aarch64)',
+            colors: colors,
+          ),
+          _PackageRow(
+            name: 'codex-code-mode-host',
+            version: 'rust-v${OcRuntimeConfig.codexVersion}',
+            colors: colors,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PackageRow extends StatelessWidget {
+  const _PackageRow({
+    required this.name,
+    required this.version,
+    required this.colors,
+  });
+  final String name;
+  final String version;
+  final OcColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.inventory_2_outlined,
+            size: 15,
+            color: colors.textTertiary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              name,
+              style: OcType.monoChip(brightness: colors.brightness, size: 12.5),
+            ),
+          ),
+          Text(version, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _LogsCard extends StatelessWidget {
+  const _LogsCard({required this.runtime, required this.colors});
+  final RuntimeState runtime;
+  final OcColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(OcSpace.md),
+      decoration: BoxDecoration(
+        color: colors.codeBackground,
+        borderRadius: BorderRadius.circular(OcRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      constraints: const BoxConstraints(minHeight: 160, maxHeight: 320),
+      child: runtime.logs.isEmpty
+          ? Center(
+              child: Text(
+                'Sem logs ainda — os stderr do proot aparecem aqui.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            )
+          : ListView.builder(
+              itemCount: runtime.logs.length,
+              itemBuilder: (BuildContext context, int index) => Text(
+                runtime.logs[index],
+                style: OcType.mono(
+                  brightness: colors.brightness,
+                  size: 11,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+    );
+  }
+}

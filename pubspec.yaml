@@ -1,0 +1,73 @@
+name: opencodex
+description: >-
+  OpenCodex Flutter — a Codex Desktop × Claude Code Desktop-inspired mobile
+  client. Flutter UI over the official Codex app-server (rust-v0.172.0)
+  running in a Debian arm64 rootfs under proot on Android.
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+
+  # State & routing
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.4
+
+  # Data & storage
+  dio: ^5.11.1
+  shared_preferences: ^2.5.6
+  flutter_secure_storage: ^11.2.0
+  path_provider: ^2.1.6
+  archive: ^4.7.1
+  crypto: ^3.0.8
+
+  # UI
+  google_fonts: ^9.0.0
+  flutter_animate: ^4.5.2
+  highlight: ^0.7.0
+  diff_match_patch: ^0.4.1
+  gpt_markdown: ^1.4.1
+
+  # Platform features
+  file_picker: ^13.4.1
+  flutter_local_notifications: ^23.0.4
+  share_plus: ^13.3.1
+  flutter_localizations:
+    sdk: flutter
+
+  # Utility
+  uuid: ^4.6.0
+  logger: ^2.8.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.6
+
+flutter_launcher_icons:
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: '#171412'
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  adaptive_icon_monochrome: assets/icon/icon_monochrome.png
+  android: ic_launcher
+
+flutter_native_splash:
+  color: '#171412'
+  image: assets/icon/splash_logo.png
+  android_12:
+    color: '#171412'
+    image: assets/icon/icon_foreground.png
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/

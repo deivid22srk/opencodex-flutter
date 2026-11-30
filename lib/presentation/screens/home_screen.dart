@@ -1,0 +1,279 @@
+/// Home: recent threads + search + new thread + one-shot task (exec).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../application/providers.dart';
+import '../../application/session_controller.dart';
+import '../../core/codex/wire_types.dart';
+import '../../core/runtime/runtime_config.dart';
+import '../../design_system/oc_dimens.dart';
+import '../../design_system/oc_palette.dart';
+import '../../l10n/app_strings.dart';
+import '../widgets/app_logo.dart';
+import '../../design_system/theme.dart';
+import '../widgets/common.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(() async {
+      await ref.read(sessionProvider.notifier).loadThreads();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    final SessionState session = ref.watch(sessionProvider);
+    final AppStrings s = context.s;
+    final List<ThreadSummary> filtered = session.threads
+        .where(
+          (ThreadSummary t) =>
+              _query.isEmpty ||
+              t.title.toLowerCase().contains(_query.toLowerCase()) ||
+              (t.preview ?? '').toLowerCase().contains(_query.toLowerCase()),
+        )
+        .toList();
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width > 1000
+              ? OcSpace.xxl
+              : OcSpace.lg,
+        ),
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const SizedBox(height: OcSpace.xl),
+                  Row(
+                    children: <Widget>[
+                      const AppLogo(size: 44),
+                      const SizedBox(width: OcSpace.md),
+                      Text(
+                        s.appName,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: Text(s.newThread),
+                        onPressed: () => _newThread(context, ref),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: OcSpace.lg),
+                  TextField(
+                    onChanged: (String v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      hintText: s.search,
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: OcSpace.md),
+                ],
+              ),
+            ),
+            SliverToBoxAdapter(child: SectionHeader(title: s.recentThreads)),
+            if (session.lastError != null)
+              SliverToBoxAdapter(
+                child: _ErrorBanner(
+                  message: session.lastError!,
+                  onRetry: () {
+                    ref.read(sessionProvider.notifier).loadThreads();
+                  },
+                ),
+              ),
+            if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: const AppLogo(size: 64, showBackground: false),
+                  title: s.emptyThreadsTitle,
+                  body: session.lastError != null
+                      ? 'Não foi possível listar as conversas. O ambiente precisa estar ligado — veja Ambiente no menu.'
+                      : s.emptyThreadsBody,
+                  action: FilledButton.icon(
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(s.newThread),
+                    onPressed: () => _newThread(context, ref),
+                  ),
+                ),
+              )
+            else
+              SliverList.builder(
+                itemCount: filtered.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final ThreadSummary t = filtered[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: ThreadTile(
+                      title: t.title,
+                      subtitle: _relative(t.updatedAt),
+                      onTap: () => context.go('/chat/${t.id}'),
+                      onLongPress: () => _threadActions(context, ref, t),
+                    ),
+                  );
+                },
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: OcSpace.xxxl)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _newThread(BuildContext context, WidgetRef ref) async {
+    final SessionController controller = ref.read(sessionProvider.notifier);
+    await controller.newThread(OcRuntimeConfig.workspace);
+    final String? id = ref.read(sessionProvider).activeThreadId;
+    if (id != null && context.mounted) context.go('/chat/$id');
+  }
+
+  void _threadActions(BuildContext context, WidgetRef ref, ThreadSummary t) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: Text(context.s.fork),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await ref.read(sessionProvider.notifier).openThread(t.id);
+                  await ref.read(sessionProvider.notifier).forkThread();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.drive_file_rename_outline_rounded),
+                title: Text(context.s.rename),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  final String? name = await _askText(
+                    context,
+                    context.s.rename,
+                    t.title,
+                  );
+                  if (name != null) {
+                    await ref.read(sessionProvider.notifier).openThread(t.id);
+                    await ref.read(sessionProvider.notifier).renameThread(name);
+                  }
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: context.oc.danger,
+                ),
+                title: Text(
+                  context.s.delete,
+                  style: TextStyle(color: context.oc.danger),
+                ),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await ref.read(sessionProvider.notifier).deleteThread(t.id);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+Future<String?> _askText(
+  BuildContext context,
+  String title,
+  String initial,
+) async {
+  final TextEditingController ctrl = TextEditingController(text: initial);
+  final String? result = await showDialog<String>(
+    context: context,
+    builder: (BuildContext ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: ctrl, autofocus: true),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(context.s.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+          child: Text(context.s.confirm),
+        ),
+      ],
+    ),
+  );
+  return (result != null && result.isNotEmpty) ? result : null;
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: OcSpace.md),
+      padding: const EdgeInsets.all(OcSpace.md),
+      decoration: BoxDecoration(
+        color: c.danger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(OcRadius.md),
+        border: Border.all(color: c.danger.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.error_outline_rounded, size: 18, color: c.danger),
+          const SizedBox(width: OcSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: Text(context.s.retry)),
+        ],
+      ),
+    );
+  }
+}
+
+String _relative(int epochMs) {
+  if (epochMs <= 0) return '';
+  final DateTime dt = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  final Duration diff = DateTime.now().difference(dt);
+  if (diff.inMinutes < 1) return 'agora';
+  if (diff.inHours < 1) return '${diff.inMinutes} min';
+  if (diff.inDays < 1) return '${diff.inHours} h';
+  if (diff.inDays < 30) return '${diff.inDays} d';
+  return '${dt.day}/${dt.month}';
+}

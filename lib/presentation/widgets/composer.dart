@@ -1,0 +1,367 @@
+/// Floating composer: input + send/stop + attach + slash palette + @ file
+/// mentions + model/approval chips. Mirrors the Codex Desktop composer with
+/// the Claude-style rounded floating card.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../design_system/oc_dimens.dart';
+import '../../design_system/oc_palette.dart';
+import '../../design_system/oc_typography.dart';
+import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
+
+class SlashCommand {
+  const SlashCommand(this.command, this.description, this.action);
+  final String command;
+  final String description;
+  final void Function() action;
+}
+
+class Composer extends StatefulWidget {
+  const Composer({
+    super.key,
+    required this.onSend,
+    required this.onStop,
+    required this.turnActive,
+    required this.onSlashCommand,
+    this.onAttachImage,
+    this.queuedHint,
+    this.fileSearch,
+    this.trailingChips,
+    this.controller,
+  });
+
+  final ValueChanged<String> onSend;
+  final VoidCallback onStop;
+  final bool turnActive;
+  final ValueChanged<String> onSlashCommand;
+  final VoidCallback? onAttachImage;
+  final String? queuedHint;
+  final Future<List<String>> Function(String query)? fileSearch;
+  final List<Widget>? trailingChips;
+  final TextEditingController? controller;
+
+  @override
+  State<Composer> createState() => _ComposerState();
+}
+
+class _ComposerState extends State<Composer> {
+  late final TextEditingController _ctrl =
+      widget.controller ?? TextEditingController();
+  final FocusNode _focus = FocusNode();
+
+  bool get _inSlashMode => _ctrl.text.startsWith('/');
+  String get _slashQuery => _ctrl.text.startsWith('/')
+      ? _ctrl.text.substring(1).split(' ').first.toLowerCase()
+      : '';
+
+  String? _mentionQuery;
+  List<String> _mentionResults = <String>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onChanged() async {
+    if (mounted) setState(() {});
+    final String text = _ctrl.text;
+    // Detect a trailing "@path query" mention segment.
+    final RegExpMatch? m = RegExp(r'@([^\s@]*)$').firstMatch(text);
+    if (m != null && widget.fileSearch != null) {
+      _mentionQuery = m.group(1);
+      final List<String> results = await widget.fileSearch!(
+        _mentionQuery ?? '',
+      );
+      if (mounted && _ctrl.text.endsWith('@${_mentionQuery ?? ''}')) {
+        setState(() => _mentionResults = results.take(8).toList());
+      }
+    } else {
+      _mentionQuery = null;
+      _mentionResults = const <String>[];
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _insertMention(String path) {
+    final String text = _ctrl.text;
+    final RegExpMatch? m = RegExp(r'@([^\s@]*)$').firstMatch(text);
+    if (m != null) {
+      _ctrl.value = TextEditingValue(
+        text: text.substring(0, m.start) + '@$path ',
+        selection: TextSelection.collapsed(offset: m.start + path.length + 2),
+      );
+    }
+    setState(() {
+      _mentionQuery = null;
+      _mentionResults = const <String>[];
+    });
+    _focus.requestFocus();
+  }
+
+  void _submit() {
+    final String text = _ctrl.text.trim();
+    if (text.isEmpty) return;
+    if (text.startsWith('/') && text.contains(' ')) {
+      final String command = text.split(' ').first;
+      widget.onSlashCommand(command);
+      _ctrl.clear();
+      return;
+    }
+    if (text.startsWith('/')) {
+      widget.onSlashCommand(text);
+      _ctrl.clear();
+      return;
+    }
+    widget.onSend(text);
+    _ctrl.clear();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    final ThemeData theme = Theme.of(context);
+    final bool slashMode = _inSlashMode;
+    final bool mentionMode = _mentionResults.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(OcSpace.lg, 0, OcSpace.lg, OcSpace.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (widget.queuedHint != null && widget.queuedHint!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: OcSpace.sm),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(Icons.schedule_rounded, size: 14, color: c.warning),
+                  const SizedBox(width: 6),
+                  Text(widget.queuedHint!, style: theme.textTheme.labelSmall),
+                ],
+              ),
+            ),
+          if (mentionMode)
+            _MentionResults(results: _mentionResults, onPick: _insertMention),
+          if (slashMode) _SlashHint(query: _slashQuery),
+          Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(OcRadius.composer),
+              border: Border.all(color: c.borderStrong.withValues(alpha: 0.5)),
+              boxShadow: OcShadow.composer,
+            ),
+            child: Column(
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    OcSpace.lg,
+                    6,
+                    OcSpace.md,
+                    0,
+                  ),
+                  child: TextField(
+                    controller: _ctrl,
+                    focusNode: _focus,
+                    maxLines: 5,
+                    minLines: 1,
+                    textInputAction: TextInputAction.send,
+                    keyboardType: TextInputType.multiline,
+                    style: theme.textTheme.bodyLarge,
+                    cursorColor: c.accent,
+                    decoration: InputDecoration(
+                      hintText: context.s.composerHint,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: OcSpace.md,
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                    inputFormatters: <TextInputFormatter>[
+                      LengthLimitingTextInputFormatter(20000),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    OcSpace.lg,
+                    0,
+                    OcSpace.md,
+                    OcSpace.md,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      if (widget.onAttachImage != null)
+                        IconButton(
+                          onPressed: widget.onAttachImage,
+                          icon: const Icon(Icons.add_rounded, size: 22),
+                          tooltip: 'Anexar imagem',
+                        ),
+                      ...?widget.trailingChips,
+                      const Spacer(),
+                      _SendButton(
+                        active: widget.turnActive,
+                        colors: c,
+                        onPressed: widget.turnActive ? widget.onStop : _submit,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    required this.active,
+    required this.colors,
+    required this.onPressed,
+  });
+  final bool active;
+  final OcColors colors;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active ? colors.surfaceHigh : colors.accent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onPressed,
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Icon(
+            active ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+            color: active ? colors.textPrimary : colors.onAccent,
+            size: 22,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SlashHint extends StatelessWidget {
+  const _SlashHint({required this.query});
+  final String query;
+
+  static const List<(String, String)> _commands = <(String, String)>[
+    ('/new', 'Nova conversa'),
+    ('/model', 'Escolher modelo'),
+    ('/approvals', 'Política de aprovação'),
+    ('/diff', 'Ver alterações'),
+    ('/review', 'Revisar código'),
+    ('/init', 'Gerar AGENTS.md'),
+    ('/compact', 'Compactar contexto'),
+    ('/status', 'Status da sessão'),
+    ('/fork', 'Bifurcar conversa'),
+    ('/clear', 'Limpar conversa'),
+    ('/theme', 'Trocar tema'),
+    ('/env', 'Ambientes'),
+    ('/mcp', 'Servidores MCP'),
+    ('/help', 'Ajuda'),
+    ('/quit', 'Sair'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    final List<(String, String)> filtered = _commands
+        .where(
+          ((String, String) e) =>
+              query.isEmpty || e.$1.substring(1).startsWith(query),
+        )
+        .toList();
+    if (filtered.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: OcSpace.sm),
+      padding: const EdgeInsets.all(OcSpace.sm),
+      decoration: BoxDecoration(
+        color: c.surfaceOverlay,
+        borderRadius: BorderRadius.circular(OcRadius.md),
+        border: Border.all(color: c.border),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: <Widget>[
+          for (final (String, String) e in filtered)
+            Tooltip(
+              message: e.$2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surfaceHigh,
+                  borderRadius: BorderRadius.circular(OcRadius.sm),
+                ),
+                child: Text(
+                  e.$1,
+                  style: OcType.monoChip(brightness: c.brightness, size: 12),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MentionResults extends StatelessWidget {
+  const _MentionResults({required this.results, required this.onPick});
+  final List<String> results;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    return Container(
+      margin: const EdgeInsets.only(bottom: OcSpace.sm),
+      decoration: BoxDecoration(
+        color: c.surfaceOverlay,
+        borderRadius: BorderRadius.circular(OcRadius.md),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: <Widget>[
+          for (final String path in results)
+            ListTile(
+              dense: true,
+              visualDensity: const VisualDensity(vertical: -3),
+              leading: Icon(
+                Icons.description_rounded,
+                size: 16,
+                color: c.textTertiary,
+              ),
+              title: Text(
+                path,
+                style: OcType.monoChip(brightness: c.brightness, size: 12),
+              ),
+              onTap: () => onPick(path),
+            ),
+        ],
+      ),
+    );
+  }
+}

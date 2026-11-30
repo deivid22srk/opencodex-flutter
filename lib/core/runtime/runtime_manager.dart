@@ -281,8 +281,9 @@ Future<ProotTransport> createProotTransport(AppSettings settings) async {
   final Directory base = await resolveRuntimeBaseDir();
   // Resolve the Turnip ICD once the rootfs exists, so the agent's commands use
   // the exact guest path (absent on a fresh install → Mesa falls back to swrast).
-  final String? turnipIcd = RootfsInstaller(base).rootfs.existsSync()
-      ? X11Packages(RootfsInstaller(base).rootfs).turnipIcd
+  final RootfsInstaller installer = RootfsInstaller(base);
+  final String? turnipIcd = installer.rootfs.existsSync()
+      ? findTurnipIcd(installer.rootfs)
       : null;
   return ProotTransport(
     base,

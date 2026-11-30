@@ -153,7 +153,7 @@ class X11ServerController {
     'LOGNAME': 'root',
     'DEBIAN_FRONTEND': 'noninteractive',
     'DISPLAY': display,
-    ...gpuEnvironment(turnipIcd: packages.turnipIcd),
+    ...gpuEnvironment(turnipIcd: packages().turnipIcd),
   };
 
   List<String> _envEntries(Map<String, String> env) => env.entries

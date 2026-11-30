@@ -14,7 +14,7 @@ android {
 
     compileOptions {
         // Required by flutter_local_notifications (AAR metadata).
-        coreLibraryDesugaringEnabled = true
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

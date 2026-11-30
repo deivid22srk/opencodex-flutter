@@ -29,6 +29,7 @@ class ChatEntry {
     required this.id,
     required this.kind,
     this.text = '',
+    this.threadId,
     this.output,
     this.status,
     this.exitCode,
@@ -41,6 +42,11 @@ class ChatEntry {
   final String id;
   final ChatEntryKind kind;
   String text;
+
+  /// Thread the entry belongs to. The app-server echoes userMessage items on
+  /// the event's thread (BUG-002 reconciliation needs this to match the local
+  /// optimistic bubble against the server echo).
+  final String? threadId;
   String? output;
   String? status;
   int? exitCode;
@@ -94,10 +100,59 @@ class SessionState {
   }
 }
 
+/// BUG-002 (paridade com `reconcileUpsert` do projeto de referência): o
+/// app-server faz ECO do `userMessage` em `item/started` + `item/completed`
+/// com um ID estável do servidor, enquanto o envio otimista usa `u-*` local.
+/// Sem reconciliação viram DUAS bolhas para um único envio ("ola" → "ola",
+/// "ola"), exatamente o sintoma reportado. A reconciliação acontece no estado,
+/// não na renderização, e é uma função pura para poder ser testada sem Flutter.
+List<ChatEntry> reconcileUpsert(List<ChatEntry> entries, ChatEntry rendered) {
+  final int byId = entries.indexWhere((ChatEntry e) => e.id == rendered.id);
+  if (byId >= 0) {
+    final List<ChatEntry> next = List<ChatEntry>.from(entries);
+    next[byId] = rendered;
+    return next;
+  }
+  final String? optimistic = findOptimisticMatch(entries, rendered);
+  if (optimistic != null) {
+    final int idx = entries.indexWhere((ChatEntry e) => e.id == optimistic);
+    if (idx >= 0) {
+      final List<ChatEntry> next = List<ChatEntry>.from(entries);
+      next[idx] = rendered;
+      return next;
+    }
+  }
+  return <ChatEntry>[...entries, rendered];
+}
+
+/// First pending optimistic bubble matching a server user-message echo (FIFO),
+/// compared by normalized body inside the SAME thread. Commands/agent items are
+/// never matched by content.
+String? findOptimisticMatch(List<ChatEntry> entries, ChatEntry rendered) {
+  if (rendered.kind != ChatEntryKind.user) return null;
+  for (final ChatEntry e in entries) {
+    if (e.id.startsWith('u-') &&
+        e.kind == ChatEntryKind.user &&
+        e.threadId == rendered.threadId &&
+        normalizeForMatch(e.text) == normalizeForMatch(rendered.text)) {
+      return e.id;
+    }
+  }
+  return null;
+}
+
+/// Whitespace-tolerant match: trim + collapse internal whitespace, because the
+/// echo may preserve spaces that [send] trimmed.
+String normalizeForMatch(String text) =>
+    text.trim().replaceAll(RegExp(r'\s+'), ' ');
+
 class SessionController extends Notifier<SessionState> {
   final TurnStateMachine _machine = TurnStateMachine();
   final Uuid _uuid = const Uuid();
   final List<String> _queue = <String>[];
+
+  /// Optimistic user entries awaiting the server echo (id → raw body).
+  final Map<String, String> _pendingOptimistic = <String, String>{};
   StreamSubscription<UiEvent>? _sub;
   CodexClient? _client;
 
@@ -144,6 +199,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> newThread(String cwd) async {
     final CodexClient? client = await _ensureClient();
     if (client == null) return;
+    _pendingOptimistic.clear();
     state = state.copyWith(
       busy: true,
       clearError: true,
@@ -166,6 +222,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> openThread(String id) async {
     final CodexClient? client = await _ensureClient();
     if (client == null) return;
+    _pendingOptimistic.clear();
     state = state.copyWith(
       busy: true,
       clearError: true,
@@ -222,6 +279,7 @@ class SessionController extends Notifier<SessionState> {
     try {
       await client.delete(id);
       if (state.activeThreadId == id) {
+        _pendingOptimistic.clear();
         state = state.copyWith(activeThreadId: null, entries: <ChatEntry>[]);
       }
       await loadThreads();
@@ -252,11 +310,16 @@ class SessionController extends Notifier<SessionState> {
     if (state.activeThreadId == null) {
       await newThread(OcRuntimeConfig.workspace);
     }
+    // BUG-002: optimistic id uses the `u-` prefix so the server echo can be
+    // reconciled against it by body + thread instead of creating a 2nd bubble.
+    final String optimisticId = 'u-${_uuid.v4()}';
     final ChatEntry userEntry = ChatEntry(
-      id: _uuid.v4(),
+      id: optimisticId,
       kind: ChatEntryKind.user,
-      text: text,
+      text: text.trim(),
+      threadId: state.activeThreadId,
     );
+    _pendingOptimistic[optimisticId] = text.trim();
     state = state.copyWith(
       entries: <ChatEntry>[...state.entries, userEntry],
       turnActive: true,
@@ -266,7 +329,13 @@ class SessionController extends Notifier<SessionState> {
     try {
       await client.startTurn(text);
     } catch (e) {
+      // Failed send must not leave an orphan optimistic bubble: the user
+      // should be able to retry without seeing a message that was never sent.
+      _pendingOptimistic.remove(optimisticId);
       state = state.copyWith(
+        entries: state.entries
+            .where((ChatEntry e) => e.id != optimisticId)
+            .toList(),
         turnActive: false,
         lastError: 'turn/start falhou: $e',
       );
@@ -445,6 +514,7 @@ class SessionController extends Notifier<SessionState> {
       case ErrorEvent():
         state = state.copyWith(lastError: event.message);
       case RuntimeExitedEvent():
+        _pendingOptimistic.clear();
         state = state.copyWith(
           turnActive: false,
           lastError: 'Runtime encerrado (${event.code})',
@@ -472,8 +542,15 @@ class SessionController extends Notifier<SessionState> {
               )
               .toList();
         case UpsertItemEffect():
-          final ChatEntry newEntry = _entryFromItem(effect.item);
-          entries = _upsertById(entries, newEntry);
+          final ChatEntry newEntry = _entryFromItem(
+            effect.item,
+            threadId: effect.threadId,
+          );
+          // The app-server echoes userMessage with a stable server id; consume
+          // the matching optimistic entry (FIFO) so it is never restored.
+          final String? optimistic = findOptimisticMatch(entries, newEntry);
+          entries = reconcileUpsert(entries, newEntry);
+          if (optimistic != null) _pendingOptimistic.remove(optimistic);
         case EndTurnEffect():
           entries = entries
               .map((ChatEntry e) => (e..streaming = false))
@@ -545,16 +622,7 @@ class SessionController extends Notifier<SessionState> {
     return entries;
   }
 
-  List<ChatEntry> _upsertById(List<ChatEntry> entries, ChatEntry entry) {
-    final int idx = entries.indexWhere((ChatEntry e) => e.id == entry.id);
-    if (idx >= 0) {
-      entries[idx] = entry;
-      return entries;
-    }
-    return <ChatEntry>[...entries, entry];
-  }
-
-  ChatEntry _entryFromItem(ItemInfo item) {
+  ChatEntry _entryFromItem(ItemInfo item, {String? threadId}) {
     final ChatEntryKind kind = switch (item.type) {
       'userMessage' => ChatEntryKind.user,
       'agentMessage' => ChatEntryKind.agent,
@@ -571,6 +639,7 @@ class SessionController extends Notifier<SessionState> {
       id: item.id,
       kind: kind,
       text: text,
+      threadId: threadId,
       output: item.effectiveOutput,
       status: item.effectiveStatus,
       exitCode: item.exitCode,
@@ -594,6 +663,7 @@ class SessionController extends Notifier<SessionState> {
 
   /// Clears the current conversation view (local only; server thread intact).
   void clearEntries() {
+    _pendingOptimistic.clear();
     state = state.copyWith(entries: <ChatEntry>[]);
   }
 

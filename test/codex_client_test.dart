@@ -101,6 +101,27 @@ void main() {
     },
   );
 
+  test(
+    'config/read always sends a params member (0.172 rejects a missing one)',
+    () async {
+      final FakeTransport transport = FakeTransport();
+      final CodexClient client = CodexClient(transport);
+      await client.connectAndRun(transport);
+
+      final Future<Map<String, dynamic>> reading = client.configRead();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final Map<String, dynamic>? req = transport.lastRequest('config/read');
+      expect(req, isNotNull);
+      expect(req!, containsPair('params', isA<Map<String, dynamic>>()));
+      expect(req['params'], isEmpty);
+      transport.replyTo(req!, <String, dynamic>{
+        'config': <String, dynamic>{'model': 'gpt-5-codex'},
+      });
+      expect((await reading)['model'], 'gpt-5-codex');
+      await client.dispose();
+    },
+  );
+
   test('startTurn captures the turn id and streams events', () async {
     final FakeTransport transport = FakeTransport();
     final CodexClient client = CodexClient(transport);
@@ -214,7 +235,10 @@ void runExitSummaryTests() {
         <String, dynamic>{'type': 'chatgptDeviceCode'},
       );
       await Future<void>.delayed(const Duration(milliseconds: 10));
-      transport.exit(1, summary: "código 1 — proot: can't create temporary directory");
+      transport.exit(
+        1,
+        summary: "código 1 — proot: can't create temporary directory",
+      );
 
       await expectLater(
         failing,
@@ -230,28 +254,25 @@ void runExitSummaryTests() {
     },
   );
 
-  test(
-    'without an exit summary the failure keeps the plain message',
-    () async {
-      final FakeTransport transport = FakeTransport();
-      final CodexClient client = CodexClient(transport);
-      await client.connectAndRun(transport);
+  test('without an exit summary the failure keeps the plain message', () async {
+    final FakeTransport transport = FakeTransport();
+    final CodexClient client = CodexClient(transport);
+    await client.connectAndRun(transport);
 
-      final Future<Object?> failing = client.call('thread/list');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      transport.exit(137);
+    final Future<Object?> failing = client.call('thread/list');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    transport.exit(137);
 
-      await expectLater(
-        failing,
-        throwsA(
-          isA<StateError>().having(
-            (StateError e) => e.message,
-            'message',
-            'runtime exited',
-          ),
+    await expectLater(
+      failing,
+      throwsA(
+        isA<StateError>().having(
+          (StateError e) => e.message,
+          'message',
+          'runtime exited',
         ),
-      );
-      await client.dispose();
-    },
-  );
+      ),
+    );
+    await client.dispose();
+  });
 }

@@ -321,8 +321,14 @@ class CodexClient {
   // ---------- Config (model / effort / approvals / sandbox) ----------
 
   Future<Map<String, dynamic>> configRead() async {
-    final Map<String, dynamic> result =
-        (await call('config/read')) as Map<String, dynamic>;
+    // 0.172 requires the `params` member even when the payload is empty:
+    // `call('config/read')` produced [-32600] missing field `params` in the
+    // real app-server (see FeatureProtocol.configReadParams() in the Kotlin
+    // reference). An explicit empty object is a valid ConfigReadParams.
+    final Map<String, dynamic> result = (await call(
+      'config/read',
+      <String, dynamic>{},
+    )) as Map<String, dynamic>;
     return result['config'] as Map<String, dynamic>? ?? result;
   }
 
@@ -436,7 +442,11 @@ Este arquivo orienta o agente sobre como trabalhar neste workspace.
 
   Future<double?> rateLimitUsedPercent() async {
     try {
-      final Object? result = await call('account/rateLimits/read');
+      // Same rule as config/read: send an explicit (empty) params object.
+      final Object? result = await call(
+        'account/rateLimits/read',
+        <String, dynamic>{},
+      );
       final Map<String, dynamic> obj = result as Map<String, dynamic>;
       final Map<String, dynamic>? primary =
           obj['rateLimits']?['primary'] as Map<String, dynamic>?;
@@ -504,10 +514,15 @@ Este arquivo orienta o agente sobre como trabalhar neste workspace.
     final int id = _nextId++;
     final Completer<Object?> completer = Completer<Object?>();
     _pending[id] = completer;
+    // `params` is mandatory on the wire for several 0.172 requests (notably
+    // config/read and model/list): omitting it yields
+    // [-32600] Invalid request: missing field `params`. An empty object is
+    // accepted by every method with no required fields (verified against the
+    // pinned codex-aarch64-unknown-linux-musl 0.172.0 app-server).
     final Map<String, dynamic> request = <String, dynamic>{
       'id': id,
       'method': method,
-      if (params != null) 'params': params,
+      'params': params ?? <String, dynamic>{},
     };
     try {
       await _send(jsonEncode(request));

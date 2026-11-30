@@ -43,12 +43,25 @@ apenas chat, cards de comando, diffs e aprovações.
 `minSdk 26`, `targetSdk 28` (decisão D1 do projeto original: Android ≥ 29
 bloqueia `execve` em diretórios do app), ABI `arm64-v8a`.
 
+## Correções de protocolo (paridade com a referência)
+
+- **`config/read` / `model/list`**: o app-server 0.172 rejeita requisições sem
+  o membro `params` (`[-32600] Invalid request: missing field 'params'`), mesmo
+  quando o payload é vazio. `CodexClient.call()` agora sempre envia `params`
+  (default `{}`) — validado contra o binário oficial
+  `codex-aarch64-unknown-linux-musl` 0.172.0.
+- **Mensagem duplicada**: o app-server faz eco do `userMessage` com um ID
+  estável do servidor; a mensagem otimista (`u-*`) agora é reconciliada pelo
+  corpo normalizado na mesma thread (FIFO), em vez de virar uma segunda bolha.
+  Espelha `reconcileUpsert` de `AppViewModel.kt` no branch
+  `feat/codex-desktop-ui-virtual-env` (BUG-002 do relatório da referência).
+
 ## Build
 
 ```bash
 flutter pub get
 flutter analyze   # 0 erros / 0 warnings
-flutter test      # 26 testes
+flutter test      # 57 testes
 flutter build apk --release            # APK universal (arm64)
 flutter build apk --release --split-per-abi
 ```

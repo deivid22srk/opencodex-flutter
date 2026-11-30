@@ -23,10 +23,9 @@ android {
         // pinned to 28 on purpose. See docs/architecture.md.
         minSdk = 26
         targetSdk = 28
-        // The Debian rootfs + official Codex binary are arm64-only.
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
+        // Note: do NOT set ndk.abiFilters here — `flutter build apk
+        // --split-per-abi` already produces an arm64-v8a APK, and a universal
+        // APK with all ABIs stays installable on any device.
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

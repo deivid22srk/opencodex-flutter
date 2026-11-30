@@ -1,0 +1,384 @@
+/// Xvfb + x11vnc lifecycle inside the app's Debian rootfs under proot.
+///
+/// The desktop is a real X server (`Xvfb :99`) with a VNC server attached to
+/// it. Everything runs in the same rootfs as `codex app-server`, so the agent
+/// can launch GUI apps with `DISPLAY=:99`. Nothing is installed silently:
+/// package installation is an explicit step with streamed output, and start()
+/// fails loudly when Xvfb/x11vnc are missing.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import '../runtime/rootfs_installer.dart';
+import '../runtime/runtime_config.dart';
+
+/// Lifecycle state of the virtual X server.
+enum X11ServerState { stopped, starting, running, failed }
+
+class X11ServerException implements Exception {
+  const X11ServerException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Result of probing the rootfs for the required guest binaries.
+class X11Packages {
+  X11Packages(this.rootfs);
+
+  final Directory rootfs;
+
+  String? _first(String relative) {
+    for (final String path in relative.split(' ')) {
+      if (File('${rootfs.path}/$path').existsSync()) return '/$path';
+    }
+    return null;
+  }
+
+  String? get xvfb => _first('usr/bin/Xvfb usr/local/bin/Xvfb');
+  String? get vnc => _first('usr/bin/x11vnc usr/local/bin/x11vnc');
+  bool get isReady => xvfb != null && vnc != null;
+
+  String get missingSummary {
+    final List<String> missing = <String>[];
+    if (xvfb == null) missing.add('Xvfb');
+    if (vnc == null) missing.add('x11vnc');
+    return missing.join(' + ');
+  }
+}
+
+/// Owns at most one proot process hosting Xvfb + x11vnc.
+class X11ServerController {
+  X11ServerController(
+    this.baseDir, {
+    this.display = ':99',
+    this.rfbPort = 5900,
+    this.width = 1280,
+    this.height = 720,
+  });
+
+  final Directory baseDir;
+  final String display;
+  final int rfbPort;
+  final int width;
+  final int height;
+
+  final StreamController<String> _logs = StreamController<String>.broadcast();
+  final StreamController<X11ServerState> _states =
+      StreamController<X11ServerState>.broadcast();
+
+  Process? _process;
+  X11ServerState _state = X11ServerState.stopped;
+  String _logTail = '';
+
+  Stream<String> get logs => _logs.stream;
+  Stream<X11ServerState> get states => _states.stream;
+  X11ServerState get state => _state;
+  bool get isRunning => _process != null;
+  String get logTail => _logTail;
+
+  RootfsInstaller get installer => RootfsInstaller(baseDir);
+
+  Directory get prootTmpDir => Directory('${baseDir.path}/proot-tmp');
+
+  File? get prootBinary {
+    final File so = installer.prootBinary;
+    final File loader = installer.prootLoader;
+    return so.existsSync() && loader.existsSync() ? so : null;
+  }
+
+  X11Packages packages() => X11Packages(installer.rootfs);
+
+  void _emit(X11ServerState state) {
+    _state = state;
+    if (!_states.isClosed) _states.add(state);
+  }
+
+  void _log(String line) {
+    if (line.trim().isEmpty) return;
+    _logTail = (_logTail + line).length > 1200
+        ? '${(_logTail + line).substring((_logTail + line).length - 1200)}'
+        : _logTail + line;
+    if (!_logs.isClosed) _logs.add(line.trim());
+  }
+
+  void _ensureProotTmpDir() {
+    if (!prootTmpDir.existsSync()) prootTmpDir.createSync(recursive: true);
+  }
+
+  /// Host environment for proot itself (loader + tmp dir), mirroring
+  /// `ProotTransport.prootEnv`. Contains no secrets.
+  Map<String, String> get prootEnvironment => <String, String>{
+    'PROOT_LOADER': installer.prootLoader.path,
+    'PROOT_TMP_DIR': prootTmpDir.path,
+    'PROOT_NO_SECCOMP': '1',
+  };
+
+  /// Deterministic guest environment passed to `env -i`. No tokens/keys.
+  Map<String, String> get guestEnvironment => <String, String>{
+    'HOME': '/root',
+    'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+    'LANG': 'C.UTF-8',
+    'LC_ALL': 'C.UTF-8',
+    'TERM': 'dumb',
+    'TMPDIR': '/tmp',
+    'SHELL': '/bin/bash',
+    'USER': 'root',
+    'LOGNAME': 'root',
+    'DEBIAN_FRONTEND': 'noninteractive',
+    'DISPLAY': display,
+  };
+
+  List<String> _envEntries(Map<String, String> env) => env.entries
+      .map((MapEntry<String, String> e) => '${e.key}=${e.value}')
+      .toList();
+
+  /// Shell script that starts Xvfb, then x11vnc in the foreground, keeping the
+  /// X server alive and cleaning it up on exit. Pure for easy testing.
+  String buildStartScript() => <String>[
+    'Xvfb $display -screen 0 ${width}x${height}x24 -nolisten tcp &',
+    'XVFB_PID=\$!',
+    "trap 'kill \$XVFB_PID 2>/dev/null || true' EXIT INT TERM",
+    'sleep 1',
+    'x11vnc -forever -nopw -rfbport $rfbPort -display $display -quiet -noxdamage',
+  ].join('\n');
+
+  /// Explicit apt-get script. Exposed so tests can assert it is non-silent
+  /// (no `-qq`, no redirect to /dev/null) and contains no secrets.
+  String buildInstallScript() => <String>[
+    'set -e',
+    'export DEBIAN_FRONTEND=noninteractive',
+    'apt-get update',
+    'apt-get install -y --no-install-recommends xvfb x11vnc xterm',
+  ].join('\n');
+
+  /// Exact proot argv used to start the desktop. Exposed for tests.
+  List<String> buildCommand(File proot, Directory rootfs) => <String>[
+    proot.path,
+    '--kill-on-exit',
+    '--link2symlink',
+    '-0',
+    '-r',
+    rootfs.path,
+    '-b',
+    '/dev',
+    '-b',
+    '/proc',
+    '-b',
+    '/sys',
+    '-w',
+    OcRuntimeConfig.workspace,
+    '/usr/bin/env',
+    '-i',
+    ..._envEntries(guestEnvironment),
+    '/bin/sh',
+    '-c',
+    buildStartScript(),
+  ];
+
+  List<String> buildInstallCommand(File proot, Directory rootfs) => <String>[
+    proot.path,
+    '--kill-on-exit',
+    '--link2symlink',
+    '-0',
+    '-r',
+    rootfs.path,
+    '-b',
+    '/dev',
+    '-b',
+    '/proc',
+    '-b',
+    '/sys',
+    '-w',
+    OcRuntimeConfig.workspace,
+    '/usr/bin/env',
+    '-i',
+    ..._envEntries(guestEnvironment),
+    '/bin/sh',
+    '-c',
+    buildInstallScript(),
+  ];
+
+  /// Installs the guest packages with visible output. Caller shows progress.
+  /// Throws [X11ServerException] with the last output lines on failure.
+  Future<void> installPackages() async {
+    final File? proot = prootBinary;
+    if (!installer.isInstalled || proot == null) {
+      throw const X11ServerException(
+        'Ambiente Debian não instalado. Instale o ambiente na tela Ambiente '
+        'antes de instalar os pacotes X11.',
+      );
+    }
+    _ensureProotTmpDir();
+    final List<String> command = buildInstallCommand(proot, installer.rootfs);
+    _log('apt-get: instalando Xvfb/x11vnc no rootfs…');
+    final Process process = await Process.start(
+      command.first,
+      command.sublist(1),
+      workingDirectory: baseDir.path,
+      environment: prootEnvironment,
+      runInShell: false,
+    );
+    final Future<void> stdout = process.stdout
+        .transform(const _LineDecoder())
+        .listen(_log)
+        .asFuture<void>();
+    final Future<void> stderr = process.stderr
+        .transform(const _LineDecoder())
+        .listen(_log)
+        .asFuture<void>();
+    final int code = await process.exitCode;
+    await Future.wait<void>(<Future<void>>[stdout, stderr]);
+    if (code != 0) {
+      throw X11ServerException(
+        'apt-get falhou (código $code). Verifique a conexão e os logs.\n'
+        '${_logTail.trim()}',
+      );
+    }
+    if (!packages().isReady) {
+      throw X11ServerException(
+        'apt-get terminou, mas ${packages().missingSummary} não foi encontrado '
+        'no rootfs. Verifique os logs.',
+      );
+    }
+    _log('Pacotes X11 instalados.');
+  }
+
+  /// Starts Xvfb + x11vnc and waits until the VNC port accepts connections.
+  Future<void> start() async {
+    if (_process != null) return;
+    final File? proot = prootBinary;
+    if (!installer.isInstalled || proot == null) {
+      throw const X11ServerException(
+        'Ambiente Debian não instalado. Use a tela Ambiente para instalar.',
+      );
+    }
+    final X11Packages installed = packages();
+    if (!installed.isReady) {
+      throw X11ServerException(
+        'Pacotes X11 ausentes no rootfs (${installed.missingSummary}). '
+        'Toque em "Instalar pacotes X11" nesta tela para executar '
+        '`apt-get install -y xvfb x11vnc` dentro do rootfs.',
+      );
+    }
+    _ensureProotTmpDir();
+    _emit(X11ServerState.starting);
+
+    final List<String> command = buildCommand(proot, installer.rootfs);
+    final Process process = await Process.start(
+      command.first,
+      command.sublist(1),
+      workingDirectory: baseDir.path,
+      environment: prootEnvironment,
+      runInShell: false,
+    );
+    _process = process;
+    process.stdout
+        .transform(const _LineDecoder())
+        .listen(_log, cancelOnError: false);
+    process.stderr
+        .transform(const _LineDecoder())
+        .listen(_log, cancelOnError: false);
+    process.exitCode.then((int code) {
+      if (identical(_process, process)) _process = null;
+      _log('Servidor X11 encerrado (código $code)');
+      _emit(X11ServerState.stopped);
+    });
+
+    try {
+      await _waitForPort();
+      _emit(X11ServerState.running);
+      _log('X11 pronto: DISPLAY=$display, VNC em 127.0.0.1:$rfbPort');
+    } catch (error) {
+      await stop();
+      _emit(X11ServerState.failed);
+      rethrow;
+    }
+  }
+
+  Future<void> _waitForPort() async {
+    final DateTime deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (DateTime.now().isBefore(deadline)) {
+      if (_process == null) {
+        throw const X11ServerException(
+          'O processo X11 encerrou antes de abrir a porta VNC.',
+        );
+      }
+      try {
+        final Socket probe = await Socket.connect(
+          '127.0.0.1',
+          rfbPort,
+          timeout: const Duration(milliseconds: 400),
+        );
+        probe.destroy();
+        return;
+      } on SocketException catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
+    throw X11ServerException(
+      'A porta VNC $rfbPort não abriu em 15 s. Logs:\n${_logTail.trim()}',
+    );
+  }
+
+  Future<void> stop() async {
+    final Process? process = _process;
+    _process = null;
+    if (process == null) {
+      _emit(X11ServerState.stopped);
+      return;
+    }
+    try {
+      await process.stdin.close().catchError((_) => process.stdin);
+      process.kill();
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        process.kill(ProcessSignal.sigkill);
+      }
+    } catch (error) {
+      _log('Falha ao parar o servidor X11: $error');
+    }
+    _emit(X11ServerState.stopped);
+  }
+
+  void dispose() {
+    if (!_logs.isClosed) _logs.close();
+    if (!_states.isClosed) _states.close();
+  }
+}
+
+/// Splits child output into lines so the UI log stays readable.
+class _LineDecoder extends StreamTransformerBase<List<int>, String> {
+  const _LineDecoder();
+
+  @override
+  Stream<String> bind(Stream<List<int>> stream) {
+    final StreamController<String> out = StreamController<String>.broadcast();
+    final List<int> pending = <int>[];
+    stream.listen(
+      (List<int> chunk) {
+        pending.addAll(chunk);
+        int newline = pending.indexOf(10);
+        while (newline >= 0) {
+          final String line = String.fromCharCodes(pending.sublist(0, newline));
+          pending.removeRange(0, newline + 1);
+          if (line.trim().isNotEmpty) out.add(line.trimRight());
+          newline = pending.indexOf(10);
+        }
+      },
+      onDone: () {
+        if (pending.isNotEmpty) {
+          out.add(String.fromCharCodes(pending).trimRight());
+        }
+        out.close();
+      },
+      onError: out.addError,
+      cancelOnError: false,
+    );
+    return out.stream;
+  }
+}

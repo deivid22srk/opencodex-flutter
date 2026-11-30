@@ -28,6 +28,9 @@ apenas chat, cards de comando, diffs e aprovações.
 - Ambiente virtual: instalador do rootfs/proot/Codex em 6 passos, status
   ligado/desligado, pacotes e logs
 - Servidores MCP (HTTP), ambientes de execução (venv-like), GitHub (device flow)
+- **Ambiente gráfico X11**: Xvfb + VNC no rootfs e um botão no chat abre uma
+  tela com a imagem ao vivo e toque/teclado — a IA pode testar apps gráficos
+  com `DISPLAY=:99` ([guia](docs/x11.md))
 - Temas Escuro/Claro/AMOLED/Sistema com acento configurável, pt-BR e English
 - Transporte secundário OpenAI-compatível para `exec` (tarefa única) e desktop
 
@@ -67,7 +70,7 @@ bloqueia `execve` em diretórios do app), ABI `arm64-v8a`.
 ```bash
 flutter pub get
 flutter analyze   # 0 erros / 0 warnings
-flutter test      # 62 testes
+flutter test      # 81 testes
 flutter build apk --release            # APK universal (arm64)
 flutter build apk --release --split-per-abi
 ```

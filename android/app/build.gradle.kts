@@ -6,12 +6,21 @@ plugins {
 
 android {
     namespace = "com.deivid22srk.opencodex"
-    compileSdk = flutter.compileSdkVersion
+    // compileSdk is independent from targetSdk: plugins like
+    // flutter_local_notifications / androidx.core 1.19 require SDK 37.
+    // targetSdk stays 28 (see defaultConfig below, decision D1).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications (AAR metadata).
+        coreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    dependencies {
+        coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     }
 
     defaultConfig {

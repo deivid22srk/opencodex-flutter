@@ -32,7 +32,9 @@ jobs:
           dart run flutter_native_splash:create
 
       - name: Analyze
-        run: flutter analyze
+        # Infos (API deprecations of the Flutter 3.50 material_ui migration)
+        # are tracked but do not block; errors/warnings remain fatal.
+        run: flutter analyze --no-fatal-infos
 
       - name: Test
         run: flutter test

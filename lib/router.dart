@@ -31,13 +31,13 @@ GoRouter buildRouter({bool onboarded = true}) {
     routes: <RouteBase>[
       GoRoute(
         path: Routes.onboarding,
-        builder: (_, __) => const OnboardingScreen(),
+        builder: (_, _) => const OnboardingScreen(),
       ),
       ShellRoute(
         builder: (BuildContext context, GoRouterState state, Widget child) =>
             AppShell(child: child),
         routes: <RouteBase>[
-          GoRoute(path: Routes.home, builder: (_, __) => const HomeScreen()),
+          GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
           GoRoute(
             path: Routes.chatThread,
             builder: (BuildContext context, GoRouterState state) =>
@@ -45,13 +45,13 @@ GoRouter buildRouter({bool onboarded = true}) {
           ),
           GoRoute(
             path: Routes.runtime,
-            builder: (_, __) => const RuntimeScreen(),
+            builder: (_, _) => const RuntimeScreen(),
           ),
-          GoRoute(path: Routes.files, builder: (_, __) => const FilesScreen()),
-          GoRoute(path: Routes.mcp, builder: (_, __) => const McpScreen()),
+          GoRoute(path: Routes.files, builder: (_, _) => const FilesScreen()),
+          GoRoute(path: Routes.mcp, builder: (_, _) => const McpScreen()),
           GoRoute(
             path: Routes.settings,
-            builder: (_, __) => const SettingsScreen(),
+            builder: (_, _) => const SettingsScreen(),
           ),
         ],
       ),

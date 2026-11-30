@@ -15,6 +15,9 @@ class FakeTransport implements ProcessTransport {
   final List<Map<String, dynamic>> sent = <Map<String, dynamic>>[];
   bool started = false;
 
+  /// Last exit summary pushed by tests (see [exit]).
+  String? exitSummary;
+
   @override
   Stream<String> get lines => _lines.stream;
   @override
@@ -23,6 +26,13 @@ class FakeTransport implements ProcessTransport {
   Stream<int> get exited => _exited.stream;
   @override
   bool get isRunning => started;
+
+  /// Simulates the child dying, completing pending calls with the summary.
+  void exit(int code, {String? summary}) {
+    exitSummary = summary;
+    started = false;
+    _exited.add(code);
+  }
 
   @override
   Future<void> start() async {
@@ -174,6 +184,8 @@ void main() {
       await client.dispose();
     },
   );
+
+  runExitSummaryTests();
 }
 
 extension CodexClientTestHooks on CodexClient {
@@ -183,4 +195,63 @@ extension CodexClientTestHooks on CodexClient {
     await transport.start();
     await attach();
   }
+}
+
+/// Regression: when the runtime dies while a call is in flight, the pending
+/// call must fail with the transport's exit summary (stderr tail), not the
+/// opaque "runtime exited" — that summary is what tells the user (and the
+/// developer) WHY the process died, e.g. proot's temp-directory error.
+void runExitSummaryTests() {
+  test(
+    'pending calls fail with the transport exit summary (not bare message)',
+    () async {
+      final FakeTransport transport = FakeTransport();
+      final CodexClient client = CodexClient(transport);
+      await client.connectAndRun(transport);
+
+      final Future<Object?> failing = client.call(
+        'account/login/start',
+        <String, dynamic>{'type': 'chatgptDeviceCode'},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      transport.exit(1, summary: "código 1 — proot: can't create temporary directory");
+
+      await expectLater(
+        failing,
+        throwsA(
+          isA<StateError>().having(
+            (StateError e) => e.message,
+            'message',
+            contains("can't create temporary directory"),
+          ),
+        ),
+      );
+      await client.dispose();
+    },
+  );
+
+  test(
+    'without an exit summary the failure keeps the plain message',
+    () async {
+      final FakeTransport transport = FakeTransport();
+      final CodexClient client = CodexClient(transport);
+      await client.connectAndRun(transport);
+
+      final Future<Object?> failing = client.call('thread/list');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      transport.exit(137);
+
+      await expectLater(
+        failing,
+        throwsA(
+          isA<StateError>().having(
+            (StateError e) => e.message,
+            'message',
+            'runtime exited',
+          ),
+        ),
+      );
+      await client.dispose();
+    },
+  );
 }

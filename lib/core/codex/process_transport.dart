@@ -15,6 +15,12 @@ abstract class ProcessTransport {
   /// Emits the exit code when the child dies.
   Stream<int> get exited;
 
+  /// Human-readable summary of the last child exit (exit code + the tail of
+  /// stderr), set when the child terminates. Null while it is running or
+  /// before the first start. Used to surface WHY the runtime died instead of
+  /// the opaque "runtime exited".
+  String? get exitSummary;
+
   bool get isRunning;
 
   Future<void> start();

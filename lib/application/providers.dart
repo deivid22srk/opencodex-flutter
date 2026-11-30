@@ -115,6 +115,17 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
       // Never block startup on the heal; a later explicit install/repair
       // will retry.
     }
+    // Self-heal installs made before the extraction fix: the absolute
+    // symlinks (TLS certs, /var/run, ssl dirs) were dropped by the old
+    // extractor, which breaks HTTPS from inside the rootfs. Cheap,
+    // idempotent, no re-download.
+    try {
+      if (installer.rootfs.existsSync() && installer.hasDroppedSymlinks) {
+        await installer.healDroppedSymlinks();
+      }
+    } catch (_) {
+      // Same philosophy as above: never block startup on the heal.
+    }
     if (installer.isInstalled) {
       return RuntimeState(status: const RuntimeReady());
     }
@@ -196,6 +207,11 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
       if (healer.isInstalled && !healer.codeModeHostBinary.existsSync()) {
         await healer.repairCodeModeHost();
       }
+      // Restore the symlink layer dropped by pre-fix extractions (cheap,
+      // idempotent, no re-download) so TLS works before the child starts.
+      if (healer.rootfs.existsSync() && healer.hasDroppedSymlinks) {
+        await healer.healDroppedSymlinks();
+      }
     } catch (_) {}
 
     // Auto-install: tapping "Entrar com ChatGPT" (or any flow that starts the
@@ -233,8 +249,12 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     _exitSub = transport.exited.listen((int code) {
       final RuntimeState? s = state.value;
       if (s != null) {
+        // exitSummary carries the exit code + the stderr tail (e.g. proot's
+        // "can't create temporary directory"), so the Ambiente screen shows
+        // the real cause instead of a bare code.
+        final String summary = transport.exitSummary ?? 'código $code';
         state = AsyncData(
-          s.copyWith(status: RuntimeError('Runtime encerrado (código $code)')),
+          s.copyWith(status: RuntimeError('Runtime encerrado — $summary')),
         );
       }
       _eventSub?.cancel();

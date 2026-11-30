@@ -180,6 +180,12 @@ class RootfsInstaller {
   }) async {
     await cacheDir.create(recursive: true);
     await prootDir.create(recursive: true);
+    // proot refuses to start without an existing writable PROOT_TMP_DIR (it
+    // would probe /data/local/tmp and die under Android's SELinux policy).
+    // ProotTransport.start() also ensures it; doing it here too keeps the
+    // directory present right after the install, before any start attempt.
+    final Directory prootTmp = Directory('${baseDir.path}/proot-tmp');
+    if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
     // First heal installs produced by broken releases (binary at the wrong
     // path) — adopted pieces are then skipped by the per-step checks below,
     // so the user pays no extra download.
@@ -226,8 +232,17 @@ class RootfsInstaller {
             emit(InstallStep.rootfs, local, detail),
         cancelToken: cancelToken,
       );
+      // Restore the symlink layer + perl hardlinks that package:archive
+      // mishandles (no-ops on healthy installs; heals pre-fix installs).
+      await healDroppedSymlinks();
     } else {
       emit(InstallStep.rootfs, 1.0, 'já presente');
+      // The rootfs came from a pre-fix install: restore the dropped
+      // symlinks (TLS certs!) without re-downloading anything.
+      if (hasDroppedSymlinks) {
+        emit(InstallStep.rootfs, 0.95, 'restaurando certificados…');
+        await healDroppedSymlinks();
+      }
     }
     doneWeight += _weights[InstallStep.rootfs]!;
 
@@ -512,12 +527,139 @@ class RootfsInstaller {
 
   Future<void> _extractTarGz(File tarGz, Directory dest) async {
     await dest.create(recursive: true);
+    // allowAbsoluteSymlinks MUST be true for a Debian rootfs: the tarball
+    // ships ~190 absolute symlinks (e.g. /etc/ssl/certs/*.pem →
+    // /usr/share/ca-certificates/mozilla/*.crt). With the default `false`,
+    // package:archive silently DROPS them, leaving an empty certificate
+    // store inside the rootfs — which breaks TLS for the codex binary
+    // (login/chat) and for apt/git/curl in code mode. The original Kotlin
+    // TarExtractor preserves all symlinks (RootfsInstaller.kt parity).
+    // Security: the archive digest is verified before extraction (pinned
+    // SHA-256 / sidecar), so the extracted content is trusted.
     await extractFileToDisk(
       tarGz.path,
       dest.path,
-      allowAbsoluteSymlinks: false,
+      allowAbsoluteSymlinks: true,
       throwOnError: true,
     );
+  }
+
+  /// Repairs tar hardlink entries, which package:archive writes as EMPTY
+  /// regular files (it has no hardlink support in extractFileToDisk). The
+  /// pinned rootfs-v1 asset contains exactly two hardlinks — `usr/bin/perl`
+  /// → `usr/bin/perl5.40.1` and `usr/bin/perlbug` → `usr/bin/perlthanks` —
+  /// so after extraction the empty stubs are replaced by byte copies of
+  /// their real targets. Mirrors the original TarExtractor.kt's
+  /// link(2)-fallback-to-copy behavior.
+  static const List<(String, String)> _hardlinkPairs = <(String, String)>[
+    ('usr/bin/perl', 'usr/bin/perl5.40.1'),
+    ('usr/bin/perlbug', 'usr/bin/perlthanks'),
+  ];
+
+  Future<void> _repairHardlinks() async {
+    for (final (String linkPath, String sourceRel) in _hardlinkPairs) {
+      final File link = File('${rootfs.path}/$linkPath');
+      final File source = File('${rootfs.path}/$sourceRel');
+      if (!source.existsSync()) continue;
+      final bool broken = !link.existsSync() || link.lengthSync() == 0;
+      if (!broken) continue;
+      try {
+        if (link.existsSync()) link.deleteSync();
+        await source.copy(link.path);
+        await _chmodExec(link);
+      } catch (_) {
+        // Non-fatal: perl is only used by auxiliary tooling, not by codex.
+      }
+    }
+  }
+
+  /// Absolute symlinks of the pinned rootfs-v1 asset (excluding man pages,
+  /// systemd and CA store entries, which are handled below). Installs made
+  /// before the extraction fix silently dropped ALL of these — notably
+  /// `usr/lib/ssl/certs → /etc/ssl/certs` and `/var/run → /run` — breaking
+  /// TLS (git/curl/apt and, depending on codex's TLS backend, login/chat).
+  static const List<(String, String)> _droppedSymlinks = <(String, String)>[
+    ('etc/alternatives/awk', '/usr/bin/mawk'),
+    ('etc/alternatives/nawk', '/usr/bin/mawk'),
+    ('etc/alternatives/pager', '/usr/bin/less'),
+    ('etc/alternatives/which', '/usr/bin/which.debianutils'),
+    ('etc/alternatives/rmt', '/usr/sbin/rmt-tar'),
+    ('etc/localtime', '/usr/share/zoneinfo/Etc/UTC'),
+    ('etc/rmt', '/usr/sbin/rmt'),
+    ('var/run', '/run'),
+    ('var/lock', '/run/lock'),
+    ('usr/bin/awk', '/etc/alternatives/awk'),
+    ('usr/bin/nawk', '/etc/alternatives/nawk'),
+    ('usr/bin/pager', '/etc/alternatives/pager'),
+    ('usr/bin/which', '/etc/alternatives/which'),
+    ('usr/sbin/rmt', '/etc/alternatives/rmt'),
+    ('usr/share/zoneinfo/localtime', '/etc/localtime'),
+    ('usr/lib/ssl/certs', '/etc/ssl/certs'),
+    ('usr/lib/ssl/private', '/etc/ssl/private'),
+    ('usr/lib/ssl/openssl.cnf', '/etc/ssl/openssl.cnf'),
+    ('dev/stdin', '/proc/self/fd/0'),
+    ('dev/stdout', '/proc/self/fd/1'),
+    ('dev/stderr', '/proc/self/fd/2'),
+    ('dev/fd', '/proc/self/fd'),
+  ];
+
+  /// Cheap install-health probe used at startup: true when the rootfs exists
+  /// but the absolute symlink layer is missing (pre-fix extraction).
+  bool get hasDroppedSymlinks =>
+      FileSystemEntity.typeSync(
+        '${rootfs.path}/usr/lib/ssl/certs',
+        followLinks: false,
+      ) ==
+      FileSystemEntityType.notFound;
+
+  /// Recreates the symlinks (and perl hardlink stubs) that pre-fix installs
+  /// dropped, WITHOUT re-downloading anything: the CA links are regenerated
+  /// from the mozilla store that was already extracted. Idempotent — existing
+  /// entries are left untouched — so it is safe to run at every startup.
+  /// Returns how many entries were (re)created.
+  Future<int> healDroppedSymlinks() async {
+    if (!rootfs.existsSync()) return 0;
+    int fixed = 0;
+    Future<void> ensure(String rel, String target) async {
+      final String path = '${rootfs.path}/$rel';
+      if (FileSystemEntity.typeSync(path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        return;
+      }
+      try {
+        await Directory(File(path).parent.path).create(recursive: true);
+        await Link(path).create(target);
+        fixed++;
+      } catch (_) {
+        // A single failed link must not abort the heal.
+      }
+    }
+
+    for (final (String rel, String target) in _droppedSymlinks) {
+      await ensure(rel, target);
+    }
+
+    // /etc/ssl/certs/<name>.pem → /usr/share/ca-certificates/mozilla/<name>.crt
+    // The relative hash links (9b46e03d.0 → Atos_….pem) already exist from
+    // the old extraction; recreating the .pem entries resolves their chain.
+    final Directory mozilla = Directory(
+      '${rootfs.path}/usr/share/ca-certificates/mozilla',
+    );
+    if (mozilla.existsSync()) {
+      await Directory('${rootfs.path}/etc/ssl/certs').create(recursive: true);
+      await for (final FileSystemEntity entity in mozilla.list()) {
+        if (entity is! File) continue;
+        final String name = entity.uri.pathSegments.last;
+        if (!name.endsWith('.crt')) continue;
+        final String pem = '${name.substring(0, name.length - 4)}.pem';
+        await ensure(
+          'etc/ssl/certs/$pem',
+          '/usr/share/ca-certificates/mozilla/$name',
+        );
+      }
+    }
+    await _repairHardlinks();
+    return fixed;
   }
 
   Future<void> _writeResolvConf() async {

@@ -93,26 +93,29 @@ class _StatusCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                running
-                    ? s.runtimeRunning
-                    : installing
-                    ? '${s.installing} ${(inst.fraction * 100).toStringAsFixed(0)}%'
-                    : notInstalled
-                    ? 'Não instalado'
-                    : errored
-                    ? err.message
-                    : s.runtimeReady,
-                style: Theme.of(context).textTheme.titleMedium,
+              // Expanded: the error message can now include the stderr tail
+              // and must wrap instead of overflowing the Row.
+              Expanded(
+                child: Text(
+                  running
+                      ? s.runtimeRunning
+                      : installing
+                      ? '${s.installing} ${(inst.fraction * 100).toStringAsFixed(0)}%'
+                      : notInstalled
+                      ? 'Não instalado'
+                      : errored
+                      ? err.message
+                      : s.runtimeReady,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-              const Spacer(),
               if (running)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.power_settings_new_rounded, size: 18),
                   label: Text(s.stopRuntime),
                   onPressed: () => ref.read(runtimeProvider.notifier).stop(),
                 )
-              else if (!installing)
+              else if (!installing) ...<Widget>[
                 FilledButton.icon(
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
                   label: Text(notInstalled ? s.installRuntime : s.startRuntime),
@@ -130,6 +133,23 @@ class _StatusCard extends ConsumerWidget {
                     }
                   },
                 ),
+                // After a failure (e.g. the runtime exited right after the
+                // spawn), offer an explicit heal path: reinstall fills any
+                // gap left by a broken/aborted install without re-downloading
+                // cached pieces.
+                if (errored) ...<Widget>[
+                  const SizedBox(width: OcSpace.sm),
+                  OutlinedButton.icon(
+                    icon: const Icon(
+                      Icons.build_circle_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Reinstalar'),
+                    onPressed: () =>
+                        ref.read(runtimeProvider.notifier).install(),
+                  ),
+                ],
+              ],
             ],
           ),
           if (installing) ...<Widget>[

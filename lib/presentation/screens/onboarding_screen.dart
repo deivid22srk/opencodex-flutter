@@ -158,6 +158,11 @@ class _SetupPage extends ConsumerWidget {
         ref.watch(runtimeProvider).value ?? const RuntimeState();
     final bool installing = runtime.status is RuntimeInstalling;
     final bool failed = runtime.status is RuntimeError;
+    // Success states: the environment is ready (or even running). Showing the
+    // install button again after a completed download made it LOOK like the
+    // app wanted to install everything a second time ("instalar novamente").
+    final bool ready =
+        runtime.status is RuntimeReady || runtime.status is RuntimeRunning;
 
     return Center(
       child: Column(
@@ -167,13 +172,23 @@ class _SetupPage extends ConsumerWidget {
           Icon(
             failed
                 ? Icons.error_outline_rounded
+                : ready
+                ? Icons.check_circle_rounded
                 : Icons.cloud_download_outlined,
             size: 64,
-            color: failed ? colors.danger : colors.accent,
+            color: failed
+                ? colors.danger
+                : ready
+                ? colors.success
+                : colors.accent,
           ),
           const SizedBox(height: OcSpace.lg),
           Text(
-            failed ? s.error : s.onboardSetup,
+            failed
+                ? s.error
+                : ready
+                ? s.onboardSetupDone
+                : s.onboardSetup,
             style: Theme.of(context).textTheme.headlineSmall,
             textAlign: TextAlign.center,
           ),
@@ -195,6 +210,26 @@ class _SetupPage extends ConsumerWidget {
               icon: const Icon(Icons.refresh_rounded),
               label: Text(s.retry),
               onPressed: () => _install(ref),
+            ),
+          ] else if (ready) ...<Widget>[
+            Text(
+              runtime.status is RuntimeRunning
+                  ? s.onboardSetupRunningBody
+                  : s.onboardSetupDoneBody,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.lg),
+            Text(
+              'Rootfs: ${OcRuntimeConfig.rootfsUrl.split('/').last}',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              'Codex: v${OcRuntimeConfig.codexVersion} (arm64)',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
             ),
           ] else ...<Widget>[
             Text(

@@ -57,8 +57,12 @@ class CodexClient {
     connected = false;
     threadId = null;
     turnId = null;
+    final String? summary = _transport.exitSummary;
+    final String reason = (summary == null || summary.isEmpty)
+        ? 'runtime exited'
+        : 'runtime exited ($summary)';
     for (final Completer<Object?> c in _pending.values) {
-      if (!c.isCompleted) c.completeError(StateError('runtime exited'));
+      if (!c.isCompleted) c.completeError(StateError(reason));
     }
     _pending.clear();
     _approvalMethods.clear();

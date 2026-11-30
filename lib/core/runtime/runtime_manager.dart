@@ -34,6 +34,12 @@ class ProotTransport implements ProcessTransport {
   final StreamController<String> _logs = StreamController<String>.broadcast();
   final StreamController<int> _exited = StreamController<int>.broadcast();
 
+  /// Rolling tail of the child's stderr (last ~1200 chars) — included in the
+  /// [exitSummary] so failures like "proot: can't create temporary directory"
+  /// reach the UI instead of an opaque "runtime exited".
+  String _stderrTail = '';
+  String? _exitSummary;
+
   @override
   Stream<String> get lines => _lines.stream;
   @override
@@ -41,7 +47,24 @@ class ProotTransport implements ProcessTransport {
   @override
   Stream<int> get exited => _exited.stream;
   @override
+  String? get exitSummary => _exitSummary;
+  @override
   bool get isRunning => _process != null;
+
+  /// proot needs an existing writable directory in PROOT_TMP_DIR. Without it
+  /// the binary falls back to /data/local/tmp, where Android's SELinux policy
+  /// denies the writability probe ("tests" subdir) and proot exits on the
+  /// spot — the exact cause of every "Bad state: runtime exited" on login.
+  /// The original Kotlin app mkdirs() this directory before every start
+  /// (RuntimeManager.kt); the Dart port must do the same.
+  Directory get prootTmpDir => Directory('${_baseDir.path}/proot-tmp');
+
+  void _ensureProotTmpDir() {
+    final Directory tmp = prootTmpDir;
+    if (!tmp.existsSync()) {
+      tmp.createSync(recursive: true);
+    }
+  }
 
   RootfsInstaller get _installer =>
       _realInstaller ??= RootfsInstaller(_baseDir);
@@ -73,6 +96,14 @@ class ProotTransport implements ProcessTransport {
       throw StateError('Binário do Codex ausente — reinstale o ambiente');
     }
 
+    // MUST exist before the spawn: proot refuses to run without it (see
+    // [prootTmpDir] / [_ensureProotTmpDir]).
+    _ensureProotTmpDir();
+
+    // A fresh run gets a fresh summary and tail.
+    _exitSummary = null;
+    _stderrTail = '';
+
     final List<String> command = buildCommand(proot, installer.rootfs);
     final Process process = await Process.start(
       command.first,
@@ -103,10 +134,17 @@ class ProotTransport implements ProcessTransport {
 
     process.stderr
         .transform(const _Utf8ChunkDecoder())
-        .listen(_logs.add, cancelOnError: false);
+        .listen((String chunk) {
+          _logs.add(chunk);
+          _stderrTail = (_stderrTail + chunk);
+          if (_stderrTail.length > 1200) {
+            _stderrTail = _stderrTail.substring(_stderrTail.length - 1200);
+          }
+        }, cancelOnError: false);
 
     process.exitCode.then((int code) {
       _process = null;
+      _exitSummary = _summarizeExit(code);
       _exited.add(code);
     });
   }
@@ -132,6 +170,20 @@ class ProotTransport implements ProcessTransport {
         p.kill(ProcessSignal.sigkill);
       }
     }
+  }
+
+  /// One-line summary for [exitSummary]: exit code + stderr tail (collapsed,
+  /// capped) so the UI can show the real reason (e.g. proot temp-dir errors).
+  String _summarizeExit(int code) {
+    final String tail = _stderrTail
+        .trim()
+        .replaceAll('\r', '')
+        .split('\n')
+        .where((String l) => l.trim().isNotEmpty)
+        .join(' | ');
+    if (tail.isEmpty) return 'código $code';
+    final String short = tail.length > 300 ? '…${tail.substring(tail.length - 300)}' : tail;
+    return 'código $code — $short';
   }
 
   File? _prootExecutable() {
@@ -173,10 +225,11 @@ class ProotTransport implements ProcessTransport {
   }
 
   /// proot host env: loader + tmp dir + no seccomp (same as RuntimeManager).
+  /// The tmp dir is created in [start]; this getter stays side-effect free.
   Map<String, String> prootEnv(RootfsInstaller installer) {
     return <String, String>{
       'PROOT_LOADER': '${installer.prootDir.path}/libproot-loader.so',
-      'PROOT_TMP_DIR': '${_baseDir.path}/proot-tmp',
+      'PROOT_TMP_DIR': prootTmpDir.path,
       'PROOT_NO_SECCOMP': '1',
     };
   }

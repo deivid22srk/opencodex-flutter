@@ -48,6 +48,9 @@ class AppStrings {
   String get onboardWelcomeBody => get('onboardWelcomeBody');
   String get onboardSetup => get('onboardSetup');
   String get onboardSetupBody => get('onboardSetupBody');
+  String get onboardSetupDone => get('onboardSetupDone');
+  String get onboardSetupDoneBody => get('onboardSetupDoneBody');
+  String get onboardSetupRunningBody => get('onboardSetupRunningBody');
   String get onboardKeyTitle => get('onboardKeyTitle');
   String get onboardKeyBody => get('onboardKeyBody');
   String get apiKeyHint => get('apiKeyHint');
@@ -158,6 +161,11 @@ class AppStrings {
     'onboardSetup': 'Preparar ambiente',
     'onboardSetupBody':
         'Baixa o rootfs (~70 MB) e o binário oficial do Codex. Use Wi-Fi.',
+    'onboardSetupDone': 'Ambiente instalado',
+    'onboardSetupDoneBody':
+        'Tudo pronto! Toque em Próximo para entrar com ChatGPT ou com uma chave de API.',
+    'onboardSetupRunningBody':
+        'Tudo pronto — o ambiente está em execução. Toque em Próximo para continuar.',
     'onboardKeyTitle': 'Conectar',
     'onboardKeyBody': 'Entre com a chave da API ou faça login com ChatGPT depois, nas configurações.',
     'apiKeyHint': 'Chave de API (sk-…)',
@@ -264,6 +272,11 @@ class AppStrings {
     'onboardWelcomeBody': 'The official Codex agent runs inside an isolated Debian environment in the app. No visible terminal.',
     'onboardSetup': 'Set up runtime',
     'onboardSetupBody': 'Downloads the rootfs (~70 MB) and the official Codex binary. Use Wi-Fi.',
+    'onboardSetupDone': 'Runtime installed',
+    'onboardSetupDoneBody':
+        'All set! Tap Next to sign in with ChatGPT or an API key.',
+    'onboardSetupRunningBody':
+        'All set — the runtime is already running. Tap Next to continue.',
     'onboardKeyTitle': 'Connect',
     'onboardKeyBody':
         'Enter an API key or log in with ChatGPT later in Settings.',

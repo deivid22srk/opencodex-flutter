@@ -110,11 +110,14 @@ void main() {
 
       final Future<Map<String, dynamic>> reading = client.configRead();
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      final Map<String, dynamic>? req = transport.lastRequest('config/read');
-      expect(req, isNotNull);
-      expect(req!, containsPair('params', isA<Map<String, dynamic>>()));
+      final Map<String, dynamic>? request = transport.lastRequest(
+        'config/read',
+      );
+      expect(request, isNotNull);
+      final Map<String, dynamic> req = request!;
+      expect(req, containsPair('params', isA<Map<String, dynamic>>()));
       expect(req['params'], isEmpty);
-      transport.replyTo(req!, <String, dynamic>{
+      transport.replyTo(req, <String, dynamic>{
         'config': <String, dynamic>{'model': 'gpt-5-codex'},
       });
       expect((await reading)['model'], 'gpt-5-codex');

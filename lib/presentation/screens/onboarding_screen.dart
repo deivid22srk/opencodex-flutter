@@ -3,6 +3,7 @@
 /// SetupScreen + LoginScreen flows.
 library;
 
+import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -32,9 +33,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _page = 0;
 
   void _finish() {
-    final AppSettings settings = ref.read(settingsProvider);
+    // Clone before mutating: the provider listener in OpenCodexApp persists on
+    // state changes, and a fresh instance guarantees the change is observed.
+    final AppSettings current = ref.read(settingsProvider);
+    final AppSettings settings = AppSettings.fromJson(current.toJson())
+      ..compatApiKey = current.compatApiKey
+      ..externalProviderKey = current.externalProviderKey
+      ..githubToken = current.githubToken;
     settings.onboarded = true;
     ref.read(settingsProvider.notifier).state = settings;
+    // Belt-and-suspenders: even if the app-level listener is not mounted yet
+    // (e.g. the user finishes onboarding during the first frame), persist now.
+    unawaited(SettingsStore(ref.read(prefsProvider)).save(settings));
     if (mounted) {
       Navigator.of(
         context,

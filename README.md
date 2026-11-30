@@ -55,13 +55,19 @@ bloqueia `execve` em diretórios do app), ABI `arm64-v8a`.
   corpo normalizado na mesma thread (FIFO), em vez de virar uma segunda bolha.
   Espelha `reconcileUpsert` de `AppViewModel.kt` no branch
   `feat/codex-desktop-ui-virtual-env` (BUG-002 do relatório da referência).
+- **Onboarding ao reiniciar**: toda mutação de `settingsProvider` agora é
+  persistida automaticamente (`SettingsStore.save`), então `onboarded = true`
+  sobrevive ao fechamento do app.
+- **"21/1" nas conversas recentes**: `createdAt`/`updatedAt` do app-server vêm
+  em segundos Unix; a conversão para ms foi corrigida (antes o app renderizava
+  21/01/1970 para conversas criadas hoje).
 
 ## Build
 
 ```bash
 flutter pub get
 flutter analyze   # 0 erros / 0 warnings
-flutter test      # 57 testes
+flutter test      # 62 testes
 flutter build apk --release            # APK universal (arm64)
 flutter build apk --release --split-per-abi
 ```

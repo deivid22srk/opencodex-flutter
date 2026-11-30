@@ -32,6 +32,19 @@ class _OpenCodexAppState extends ConsumerState<OpenCodexApp> {
   @override
   void initState() {
     super.initState();
+    // Persist EVERY settings mutation (not just the Settings screen's save
+    // button). Without this, onboarding's `onboarded = true` (and the model /
+    // effort changes from the chat chip) lived only in memory, so a cold start
+    // always fell back to AppSettings(onboarded: false) → setup screen again.
+    ref.listen<AppSettings>(settingsProvider, (
+      AppSettings? previous,
+      AppSettings next,
+    ) {
+      // No identity check: most call sites mutate AppSettings IN PLACE and
+      // assign it back, so `previous` and `next` are the same object even
+      // though the values changed.
+      unawaited(SettingsStore(ref.read(prefsProvider)).save(next));
+    });
     Future<void>.microtask(() async {
       await OcNotifications.init();
       await RuntimeForegroundService.requestNotificationPermission();

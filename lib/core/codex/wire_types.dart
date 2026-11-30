@@ -66,6 +66,18 @@ class RpcException implements Exception {
   String toString() => '[$code] $message';
 }
 
+/// The app-server reports `createdAt`/`updatedAt`/`recencyAt` as Unix
+/// timestamps in SECONDS (confirmed in the 0.172 JSON schema and in the real
+/// `thread/start` reply). Treat the raw number as milliseconds and a thread
+/// opened today renders as "21/1" (1970-01-21) in the recent list. Normalize
+/// once here; legacy millisecond values are still accepted.
+int threadTimestampToMillis(Object? raw) {
+  final int value = raw is num ? raw.toInt() : 0;
+  if (value <= 0) return 0;
+  // ~1.8e9 (seconds, 10 digits) vs ~1.8e12 (milliseconds, 13 digits).
+  return value < 100000000000 ? value * 1000 : value;
+}
+
 class ThreadSummary {
   ThreadSummary({
     this.id = '',
@@ -80,8 +92,8 @@ class ThreadSummary {
     id: json['id'] as String? ?? '',
     name: json['name'] as String?,
     preview: json['preview'] as String?,
-    createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
-    updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
+    createdAt: threadTimestampToMillis(json['createdAt']),
+    updatedAt: threadTimestampToMillis(json['updatedAt']),
     cwd: json['cwd'] as String?,
   );
 

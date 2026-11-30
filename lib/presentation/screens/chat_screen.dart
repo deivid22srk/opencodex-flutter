@@ -96,6 +96,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         context.go('/settings');
       case '/env':
         context.go('/runtime');
+      case '/x11':
+        context.go('/x11');
       case '/mcp':
         context.go('/mcp');
       case '/help':
@@ -146,6 +148,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ],
         ),
         actions: <Widget>[
+          IconButton(
+            tooltip: s.x11Title,
+            icon: const Icon(Icons.desktop_windows_outlined, size: 20),
+            onPressed: () => context.go('/x11'),
+          ),
           IconButton(
             tooltip: s.featurePanelTitle,
             icon: const Icon(Icons.tune_rounded, size: 20),
@@ -381,7 +388,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: Text(context.s.commandPalette),
         content: const Text(
           '/new /model /approvals /diff /review /init /compact /status '
-          '/fork /clear /theme /env /mcp /help /quit\n\n'
+          '/fork /clear /theme /env /x11 /mcp /help /quit\n\n'
           'Digite @ no composer para mencionar arquivos do workspace.',
         ),
         actions: <Widget>[

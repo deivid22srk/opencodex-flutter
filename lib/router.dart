@@ -11,6 +11,7 @@ import 'presentation/screens/mcp_screen.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/runtime_screen.dart';
 import 'presentation/screens/settings_screen.dart';
+import 'presentation/screens/x11_screen.dart';
 import 'presentation/shell/app_shell.dart';
 
 class Routes {
@@ -22,6 +23,7 @@ class Routes {
   static const String runtime = '/runtime';
   static const String files = '/files';
   static const String mcp = '/mcp';
+  static const String x11 = '/x11';
   static const String settings = '/settings';
 }
 
@@ -49,6 +51,7 @@ GoRouter buildRouter({bool onboarded = true}) {
           ),
           GoRoute(path: Routes.files, builder: (_, _) => const FilesScreen()),
           GoRoute(path: Routes.mcp, builder: (_, _) => const McpScreen()),
+          GoRoute(path: Routes.x11, builder: (_, _) => const X11Screen()),
           GoRoute(
             path: Routes.settings,
             builder: (_, _) => const SettingsScreen(),

@@ -135,6 +135,34 @@ class AppStrings {
   String get active => get('active');
   String get defaultModel => get('defaultModel');
 
+  // X11 / Ambiente gráfico
+  String get x11Title => get('x11Title');
+  String get x11StartServer => get('x11StartServer');
+  String get x11StopServer => get('x11StopServer');
+  String get x11InstallPackages => get('x11InstallPackages');
+  String get x11InstallingPackages => get('x11InstallingPackages');
+  String get x11ServerRunning => get('x11ServerRunning');
+  String get x11ServerStopped => get('x11ServerStopped');
+  String get x11ServerStarting => get('x11ServerStarting');
+  String get x11ServerFailed => get('x11ServerFailed');
+  String get x11PackagesMissing => get('x11PackagesMissing');
+  String get x11Connect => get('x11Connect');
+  String get x11Disconnect => get('x11Disconnect');
+  String get x11Connecting => get('x11Connecting');
+  String get x11Connected => get('x11Connected');
+  String get x11Disconnected => get('x11Disconnected');
+  String get x11VncFailed => get('x11VncFailed');
+  String get x11NoFrame => get('x11NoFrame');
+  String get x11Mouse => get('x11Mouse');
+  String get x11Left => get('x11Left');
+  String get x11Right => get('x11Right');
+  String get x11Middle => get('x11Middle');
+  String get x11KeyboardHint => get('x11KeyboardHint');
+  String get x11KeyboardSend => get('x11KeyboardSend');
+  String get x11AgentHint => get('x11AgentHint');
+  String get x11Limitations => get('x11Limitations');
+  String get x11Logs => get('x11Logs');
+
   static const Map<String, String> _pt = <String, String>{
     'appName': 'OpenCodex',
     'cancel': 'Cancelar',
@@ -162,10 +190,8 @@ class AppStrings {
     'onboardSetupBody':
         'Baixa o rootfs (~70 MB) e o binário oficial do Codex. Use Wi-Fi.',
     'onboardSetupDone': 'Ambiente instalado',
-    'onboardSetupDoneBody':
-        'Tudo pronto! Toque em Próximo para entrar com ChatGPT ou com uma chave de API.',
-    'onboardSetupRunningBody':
-        'Tudo pronto — o ambiente está em execução. Toque em Próximo para continuar.',
+    'onboardSetupDoneBody': 'Tudo pronto! Toque em Próximo para entrar com ChatGPT ou com uma chave de API.',
+    'onboardSetupRunningBody': 'Tudo pronto — o ambiente está em execução. Toque em Próximo para continuar.',
     'onboardKeyTitle': 'Conectar',
     'onboardKeyBody': 'Entre com a chave da API ou faça login com ChatGPT depois, nas configurações.',
     'apiKeyHint': 'Chave de API (sk-…)',
@@ -245,6 +271,37 @@ class AppStrings {
     'importCodexDone': 'Binário do Codex importado.',
     'active': 'ativo',
     'defaultModel': 'padrão',
+    'x11Title': 'X11 / Ambiente gráfico',
+    'x11StartServer': 'Iniciar servidor',
+    'x11StopServer': 'Parar servidor',
+    'x11InstallPackages': 'Instalar pacotes X11',
+    'x11InstallingPackages': 'Instalando pacotes no rootfs…',
+    'x11ServerRunning': 'Servidor X11 ligado',
+    'x11ServerStopped': 'Servidor X11 desligado',
+    'x11ServerStarting': 'Iniciando servidor X11…',
+    'x11ServerFailed': 'Falha no servidor X11',
+    'x11PackagesMissing': 'Pacotes Xvfb/x11vnc ausentes no rootfs',
+    'x11Connect': 'Conectar VNC',
+    'x11Disconnect': 'Desconectar',
+    'x11Connecting': 'Conectando ao VNC…',
+    'x11Connected': 'Conectado',
+    'x11Disconnected': 'Desconectado',
+    'x11VncFailed': 'Falha na conexão VNC',
+    'x11NoFrame': 'Inicie o servidor e conecte para ver a tela',
+    'x11Mouse': 'Botão do mouse',
+    'x11Left': 'Esquerdo',
+    'x11Right': 'Direito',
+    'x11Middle': 'Meio',
+    'x11KeyboardHint': 'Digite para enviar teclas ao X11',
+    'x11KeyboardSend': 'Enviar texto',
+    'x11AgentHint':
+        'O agente pode usar o mesmo ambiente: peça a ele para rodar apps com '
+        'DISPLAY=:99 (xterm, firefox, python com tkinter, etc.).',
+    'x11Limitations':
+        'Sem aceleração 3D real/Turnip sob proot: renderização é por software '
+        '(Mesa/llvmpipe). Apps podem precisar de bibliotecas apt extras. '
+        'O VNC escuta apenas em 127.0.0.1:5900 dentro do app.',
+    'x11Logs': 'Logs do servidor',
   };
 
   static const Map<String, String> _en = <String, String>{
@@ -357,6 +414,37 @@ class AppStrings {
     'importCodexDone': 'Codex binary imported.',
     'active': 'active',
     'defaultModel': 'default',
+    'x11Title': 'X11 / Graphical environment',
+    'x11StartServer': 'Start server',
+    'x11StopServer': 'Stop server',
+    'x11InstallPackages': 'Install X11 packages',
+    'x11InstallingPackages': 'Installing packages in the rootfs…',
+    'x11ServerRunning': 'X11 server running',
+    'x11ServerStopped': 'X11 server stopped',
+    'x11ServerStarting': 'Starting X11 server…',
+    'x11ServerFailed': 'X11 server failed',
+    'x11PackagesMissing': 'Xvfb/x11vnc packages missing in the rootfs',
+    'x11Connect': 'Connect VNC',
+    'x11Disconnect': 'Disconnect',
+    'x11Connecting': 'Connecting to VNC…',
+    'x11Connected': 'Connected',
+    'x11Disconnected': 'Disconnected',
+    'x11VncFailed': 'VNC connection failed',
+    'x11NoFrame': 'Start the server and connect to see the screen',
+    'x11Mouse': 'Mouse button',
+    'x11Left': 'Left',
+    'x11Right': 'Right',
+    'x11Middle': 'Middle',
+    'x11KeyboardHint': 'Type to send keys to X11',
+    'x11KeyboardSend': 'Send text',
+    'x11AgentHint':
+        'The agent shares this environment: ask it to run GUI apps with '
+        'DISPLAY=:99 (xterm, firefox, python tkinter, etc.).',
+    'x11Limitations':
+        'No real 3D acceleration/Turnip under proot: rendering is software '
+        '(Mesa/llvmpipe). Apps may need extra apt libraries. VNC only listens '
+        'on 127.0.0.1:5900 inside the app.',
+    'x11Logs': 'Server logs',
   };
 }
 

@@ -2,11 +2,16 @@
 /// GitHub, Notificações, Avançado (logs/exports), Sobre.
 library;
 
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
 import '../../core/config/app_settings.dart';
+import '../../core/runtime/rootfs_installer.dart';
+import '../../core/runtime/runtime_manager.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/theme.dart';
@@ -34,6 +39,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: <Widget>[
           Text(s.settings, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: OcSpace.lg),
+
+          // ---------------- Conta ----------------
+          _AccountSection(colors: c),
 
           // ---------------- Aparência ----------------
           _Section(
@@ -240,6 +248,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
 
+          // ---------------- Ambiente ----------------
+          _Section(
+            title: s.runtime,
+            colors: c,
+            children: <Widget>[
+              SettingsTile(
+                title: s.importCodex,
+                icon: Icons.upload_file_outlined,
+                subtitle: 'tar.gz oficial (musl aarch64) via seletor',
+                onTap: () => _importCodex(),
+              ),
+              SettingsTile(
+                title: s.repairEnvironment,
+                icon: Icons.build_circle_outlined,
+                subtitle: s.repairEnvironmentDone.replaceAll('.', ''),
+                onTap: () => _repairEnvironment(),
+              ),
+            ],
+          ),
+
           // ---------------- Sobre ----------------
           _Section(
             title: 'Sobre',
@@ -258,6 +286,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _importCodex() async {
+    try {
+      final List<PlatformFile> files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: <String>['gz', 'tgz'],
+      );
+      if (files.isEmpty || files.single.path == null) return;
+      final Directory base = await resolveRuntimeBaseDir();
+      final RootfsInstaller installer = RootfsInstaller(base);
+      await installer.importCodexTarGz(files.single.path!);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.s.importCodexDone)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Import falhou: $e')));
+    }
+  }
+
+  Future<void> _repairEnvironment() async {
+    try {
+      final Directory base = await resolveRuntimeBaseDir();
+      final RootfsInstaller installer = RootfsInstaller(base);
+      await installer.repairCodeModeHost();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.s.repairEnvironmentDone)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Reparo falhou: $e')));
+    }
   }
 
   void _update(void Function(AppSettings) mutate) {
@@ -392,6 +456,61 @@ class _Section extends StatelessWidget {
             border: Border.all(color: colors.border),
           ),
           child: Column(children: children),
+        ),
+      ],
+    );
+  }
+}
+
+/// Account section: real `account/read` display + ChatGPT logout — the same
+/// flow the original SettingsScreen exposes.
+class _AccountSection extends ConsumerWidget {
+  const _AccountSection({required this.colors});
+  final OcColors colors;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppStrings s = context.s;
+    final AccountUiState account = ref.watch(accountProvider);
+    final String display =
+        account.account?.display ?? (account.loggedIn ? 'conectado' : '—');
+
+    return _Section(
+      title: s.accountSection,
+      colors: colors,
+      children: <Widget>[
+        SettingsTile(
+          title: 'ChatGPT / API key',
+          icon: Icons.account_circle_outlined,
+          subtitle: display,
+          onTap: () => ref.read(accountProvider.notifier).refreshAccount(),
+        ),
+        SettingsTile(
+          title: s.logout,
+          icon: Icons.logout_rounded,
+          subtitle: s.logoutConfirm,
+          onTap: () async {
+            final bool? ok = await showDialog<bool>(
+              context: context,
+              builder: (BuildContext ctx) => AlertDialog(
+                title: Text(s.logout),
+                content: Text(s.logoutConfirm),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: Text(context.s.cancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                    child: Text(context.s.confirm),
+                  ),
+                ],
+              ),
+            );
+            if (ok == true) {
+              await ref.read(accountProvider.notifier).logout();
+            }
+          },
         ),
       ],
     );

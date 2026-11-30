@@ -20,6 +20,7 @@ import '../../design_system/theme.dart';
 import '../widgets/approval_sheet.dart';
 import '../widgets/composer.dart';
 import '../widgets/diff_view.dart';
+import '../widgets/feature_panel.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/model_picker.dart';
 
@@ -35,6 +36,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _opened = false;
   final ScrollController _scroll = ScrollController();
+  final TextEditingController _composerCtrl = TextEditingController();
 
   @override
   void didChangeDependencies() {
@@ -49,6 +51,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _composerCtrl.dispose();
     super.dispose();
   }
 
@@ -144,6 +147,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
         actions: <Widget>[
           IconButton(
+            tooltip: s.featurePanelTitle,
+            icon: const Icon(Icons.tune_rounded, size: 20),
+            onPressed: () =>
+                showFeaturePanel(context, composerController: _composerCtrl),
+          ),
+          IconButton(
             tooltip: s.commandPalette,
             icon: const Icon(Icons.terminal_rounded, size: 20),
             onPressed: _showHelp,
@@ -202,6 +211,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ],
             ),
           Composer(
+            controller: _composerCtrl,
             turnActive: session.turnActive,
             onSend: (String text) {
               ref.read(sessionProvider.notifier).send(text);

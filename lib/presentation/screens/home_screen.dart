@@ -13,6 +13,7 @@ import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../l10n/app_strings.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/feature_panel.dart';
 import '../../design_system/theme.dart';
 import '../widgets/common.dart';
 
@@ -72,6 +73,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       const Spacer(),
+                      IconButton(
+                        tooltip: context.s.featurePanelTitle,
+                        icon: const Icon(Icons.tune_rounded, size: 22),
+                        onPressed: () =>
+                            showFeaturePanel(context, initialTab: 0),
+                      ),
                       FilledButton.icon(
                         icon: const Icon(Icons.add_rounded, size: 20),
                         label: Text(s.newThread),

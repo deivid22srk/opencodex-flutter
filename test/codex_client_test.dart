@@ -46,7 +46,13 @@ class FakeTransport implements ProcessTransport {
   }
 
   void serverRequest(int id, String method, Map<String, dynamic> params) {
-    reply(jsonEncode(<String, dynamic>{'id': id, 'method': method, 'params': params}));
+    reply(
+      jsonEncode(<String, dynamic>{
+        'id': id,
+        'method': method,
+        'params': params,
+      }),
+    );
   }
 
   void notification(String method, Map<String, dynamic> params) {
@@ -62,22 +68,28 @@ class FakeTransport implements ProcessTransport {
 }
 
 void main() {
-  test('connect performs initialize handshake then notifies initialized', () async {
-    final FakeTransport transport = FakeTransport();
-    final CodexClient client = CodexClient(transport);
+  test(
+    'connect performs initialize handshake then notifies initialized',
+    () async {
+      final FakeTransport transport = FakeTransport();
+      final CodexClient client = CodexClient(transport);
 
-    final Future<void> connecting = client.connect();
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    final Map<String, dynamic>? init = transport.lastRequest('initialize');
-    expect(init, isNotNull);
-    expect((init!['params'] as Map<String, dynamic>)['clientInfo'], isNotNull);
-    transport.replyTo(init, <String, dynamic>{'userAgent': 'codex'});
+      final Future<void> connecting = client.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final Map<String, dynamic>? init = transport.lastRequest('initialize');
+      expect(init, isNotNull);
+      expect(
+        (init!['params'] as Map<String, dynamic>)['clientInfo'],
+        isNotNull,
+      );
+      transport.replyTo(init, <String, dynamic>{'userAgent': 'codex'});
 
-    await connecting;
-    expect(client.connected, isTrue);
-    expect(transport.lastRequest('initialized'), isNotNull);
-    await client.dispose();
-  });
+      await connecting;
+      expect(client.connected, isTrue);
+      expect(transport.lastRequest('initialized'), isNotNull);
+      await client.dispose();
+    },
+  );
 
   test('startTurn captures the turn id and streams events', () async {
     final FakeTransport transport = FakeTransport();
@@ -114,42 +126,54 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 30));
     expect(events.any((UiEvent e) => e is TurnStartedEvent), isTrue);
     expect(
-      events.whereType<MessageDeltaEvent>().map((MessageDeltaEvent e) => e.delta).join(),
+      events
+          .whereType<MessageDeltaEvent>()
+          .map((MessageDeltaEvent e) => e.delta)
+          .join(),
       'Ola',
     );
     expect(events.whereType<TurnCompletedEvent>().single.status, 'completed');
     await client.dispose();
   });
 
-  test('approval request surfaces as event and answer sends the decision', () async {
-    final FakeTransport transport = FakeTransport();
-    final CodexClient client = CodexClient(transport);
-    await client.connectAndRun(transport);
+  test(
+    'approval request surfaces as event and answer sends the decision',
+    () async {
+      final FakeTransport transport = FakeTransport();
+      final CodexClient client = CodexClient(transport);
+      await client.connectAndRun(transport);
 
-    final List<ApprovalEvent> approvals = <ApprovalEvent>[];
-    client.events.listen((UiEvent e) {
-      if (e is ApprovalEvent) approvals.add(e);
-    });
+      final List<ApprovalEvent> approvals = <ApprovalEvent>[];
+      client.events.listen((UiEvent e) {
+        if (e is ApprovalEvent) approvals.add(e);
+      });
 
-    transport.serverRequest(7, 'execCommandApproval', <String, dynamic>{
-      'command': 'rm -rf /tmp/x',
-      'reason': 'perigoso',
-      'threadId': 'th1',
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    expect(approvals, hasLength(1));
-    expect(approvals.single.request.command, 'rm -rf /tmp/x');
-    expect(approvals.single.request.titleKind, ApprovalTitleKind.command);
+      transport.serverRequest(7, 'execCommandApproval', <String, dynamic>{
+        'command': 'rm -rf /tmp/x',
+        'reason': 'perigoso',
+        'threadId': 'th1',
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(approvals, hasLength(1));
+      expect(approvals.single.request.command, 'rm -rf /tmp/x');
+      expect(approvals.single.request.titleKind, ApprovalTitleKind.command);
 
-    await client.answerApproval(7, 'accept');
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    final Map<String, dynamic>? answer = transport.sent
-        .where((Map<String, dynamic> m) => m.containsKey('id') && m['id'] == 7 && m.containsKey('result'))
-        .firstOrNull;
-    expect(answer, isNotNull);
-    expect((answer!['result'] as Map<String, dynamic>)['decision'], 'approved');
-    await client.dispose();
-  });
+      await client.answerApproval(7, 'accept');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final Map<String, dynamic>? answer = transport.sent
+          .where(
+            (Map<String, dynamic> m) =>
+                m.containsKey('id') && m['id'] == 7 && m.containsKey('result'),
+          )
+          .firstOrNull;
+      expect(answer, isNotNull);
+      expect(
+        (answer!['result'] as Map<String, dynamic>)['decision'],
+        'approved',
+      );
+      await client.dispose();
+    },
+  );
 }
 
 extension CodexClientTestHooks on CodexClient {

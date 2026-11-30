@@ -17,10 +17,7 @@ void main() {
 
     test('emits several documents from one chunk', () {
       final JsonLineParser parser = JsonLineParser();
-      expect(
-        parser.feed('{"a":1}\n{"b":2}\n'),
-        <String>['{"a":1}', '{"b":2}'],
-      );
+      expect(parser.feed('{"a":1}\n{"b":2}\n'), <String>['{"a":1}', '{"b":2}']);
     });
 
     test('strips CR from CRLF', () {

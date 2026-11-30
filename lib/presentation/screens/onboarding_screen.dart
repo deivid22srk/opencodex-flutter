@@ -1,14 +1,19 @@
-/// Onboarding: welcome → runtime setup → API key → done.
+/// Onboarding: welcome → runtime setup (real progress) → login
+/// (ChatGPT device-code primary, API key secondary) — ports the original
+/// SetupScreen + LoginScreen flows.
 library;
 
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/providers.dart';
 import '../../core/runtime/runtime_config.dart';
 import '../../design_system/oc_dimens.dart';
-
-import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_settings.dart';
 import '../../design_system/oc_palette.dart';
@@ -24,23 +29,11 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final TextEditingController _keyCtrl = TextEditingController();
   int _page = 0;
-  bool _installing = false;
 
-  @override
-  void dispose() {
-    _keyCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _finish() async {
+  void _finish() {
     final AppSettings settings = ref.read(settingsProvider);
-    settings
-      ..onboarded = true
-      ..externalProviderKey = _keyCtrl.text.trim().isEmpty
-          ? null
-          : _keyCtrl.text.trim();
+    settings.onboarded = true;
     ref.read(settingsProvider.notifier).state = settings;
     if (mounted) {
       Navigator.of(
@@ -55,82 +48,66 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
     final AppStrings s = context.s;
-    return Scaffold(
-      backgroundColor: c.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(OcSpace.xxl),
-              child: Column(
-                children: <Widget>[
-                  Expanded(
-                    child: switch (_page) {
-                      0 => _WelcomePage(s: s, colors: c),
-                      1 => _SetupPage(
-                        s: s,
-                        colors: c,
-                        installing: _installing,
-                        onInstall: _install,
-                      ),
-                      _ => _KeyPage(s: s, colors: c, keyCtrl: _keyCtrl),
-                    },
-                  ),
-                  Row(
-                    children: <Widget>[
-                      TextButton(onPressed: _finish, child: Text(s.skip)),
-                      const Spacer(),
-                      if (_page > 0)
-                        TextButton(
-                          onPressed: () => setState(() => _page--),
-                          child: const Text('Voltar'),
-                        ),
-                      const SizedBox(width: OcSpace.sm),
-                      FilledButton(
-                        onPressed: () {
-                          if (_page < 2) {
-                            setState(() => _page++);
-                          } else {
-                            _finish();
-                          }
-                        },
-                        child: Text(_page < 2 ? s.onboardingNext : s.start),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: OcSpace.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      for (int i = 0; i < 3; i++)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == _page ? c.accent : c.surfaceOverlay,
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: c.background,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.all(OcSpace.xxl),
+                child: Column(
+                  children: <Widget>[
+                    Expanded(
+                      child: switch (_page) {
+                        0 => _WelcomePage(s: s, colors: c),
+                        1 => _SetupPage(s: s, colors: c),
+                        _ => _LoginPage(s: s, colors: c, onDone: _finish),
+                      },
+                    ),
+                    Row(
+                      children: <Widget>[
+                        TextButton(onPressed: _finish, child: Text(s.skip)),
+                        const Spacer(),
+                        if (_page > 0)
+                          TextButton(
+                            onPressed: () => setState(() => _page--),
+                            child: const Text('Voltar'),
                           ),
+                        const SizedBox(width: OcSpace.sm),
+                        FilledButton(
+                          onPressed: () =>
+                              setState(() => _page = (_page + 1).clamp(0, 2)),
+                          child: Text(_page < 2 ? s.onboardingNext : s.start),
                         ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: OcSpace.md),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        for (int i = 0; i < 3; i++)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i == _page ? c.accent : c.surfaceOverlay,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
-  }
-
-  Future<void> _install() async {
-    setState(() => _installing = true);
-    try {
-      await ref.read(runtimeProvider.notifier).install();
-    } finally {
-      if (mounted) setState(() => _installing = false);
-    }
   }
 }
 
@@ -163,110 +140,399 @@ class _WelcomePage extends StatelessWidget {
   }
 }
 
-class _SetupPage extends StatelessWidget {
-  const _SetupPage({
-    required this.s,
-    required this.colors,
-    required this.installing,
-    required this.onInstall,
-  });
-
+/// Setup page with REAL determinate progress driven by `runtimeProvider`
+/// (fixes the missing download progress), including per-step label, MB detail,
+/// percent and retry on error.
+class _SetupPage extends ConsumerWidget {
+  const _SetupPage({required this.s, required this.colors});
   final AppStrings s;
   final OcColors colors;
-  final bool installing;
-  final VoidCallback onInstall;
+
+  Future<void> _install(WidgetRef ref) async {
+    await ref.read(runtimeProvider.notifier).install();
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Icon(Icons.cloud_download_outlined, size: 64, color: colors.accent),
-        const SizedBox(height: OcSpace.lg),
-        Text(
-          s.onboardSetup,
-          style: Theme.of(context).textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: OcSpace.sm),
-        Text(
-          s.onboardSetupBody,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: colors.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: OcSpace.lg),
-        Text(
-          'Rootfs: ${OcRuntimeConfig.rootfsUrl.split('/').last}',
-          style: Theme.of(context).textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-        Text(
-          'Codex: v${OcRuntimeConfig.codexVersion} (arm64)',
-          style: Theme.of(context).textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: OcSpace.xl),
-        if (installing)
-          const LinearProgressIndicator()
-        else
-          OutlinedButton.icon(
-            icon: const Icon(Icons.download_rounded),
-            label: Text(s.installRuntime),
-            onPressed: onInstall,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final RuntimeState runtime =
+        ref.watch(runtimeProvider).value ?? const RuntimeState();
+    final bool installing = runtime.status is RuntimeInstalling;
+    final bool failed = runtime.status is RuntimeError;
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Icon(
+            failed
+                ? Icons.error_outline_rounded
+                : Icons.cloud_download_outlined,
+            size: 64,
+            color: failed ? colors.danger : colors.accent,
           ),
-        const SizedBox(height: OcSpace.sm),
-        Text(
-          'Você também pode instalar depois, na tela Ambiente.',
-          style: Theme.of(context).textTheme.labelSmall,
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: OcSpace.lg),
+          Text(
+            failed ? s.error : s.onboardSetup,
+            style: Theme.of(context).textTheme.headlineSmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: OcSpace.sm),
+          if (installing) ...<Widget>[
+            _ProgressCard(runtime: runtime, colors: colors),
+          ] else if (failed) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.md),
+              child: Text(
+                (runtime.status as RuntimeError).message,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: OcSpace.lg),
+            FilledButton.icon(
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(s.retry),
+              onPressed: () => _install(ref),
+            ),
+          ] else ...<Widget>[
+            Text(
+              s.onboardSetupBody,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.lg),
+            Text(
+              'Rootfs: ${OcRuntimeConfig.rootfsUrl.split('/').last}',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              'Codex: v${OcRuntimeConfig.codexVersion} (arm64)',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.xl),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.download_rounded),
+              label: Text(s.installRuntime),
+              onPressed: () => _install(ref),
+            ),
+            const SizedBox(height: OcSpace.sm),
+            Text(
+              'Você também pode instalar depois, na tela Ambiente.',
+              style: Theme.of(context).textTheme.labelSmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _KeyPage extends StatelessWidget {
-  const _KeyPage({
-    required this.s,
-    required this.colors,
-    required this.keyCtrl,
-  });
-  final AppStrings s;
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.runtime, required this.colors});
+  final RuntimeState runtime;
   final OcColors colors;
-  final TextEditingController keyCtrl;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Icon(Icons.vpn_key_outlined, size: 64, color: colors.accent),
-        const SizedBox(height: OcSpace.lg),
-        Text(
-          s.onboardKeyTitle,
-          style: Theme.of(context).textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: OcSpace.sm),
-        Text(
-          s.onboardKeyBody,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: colors.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: OcSpace.xl),
-        TextField(
-          controller: keyCtrl,
-          obscureText: true,
-          decoration: InputDecoration(
-            hintText: s.apiKeyHint,
-            prefixIcon: const Icon(Icons.key_rounded, size: 18),
+    final RuntimeInstalling st = runtime.status as RuntimeInstalling;
+    final double pct = st.fraction * 100;
+    return Container(
+      padding: const EdgeInsets.all(OcSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(OcRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: OcSpace.md),
+              Expanded(
+                child: Text(
+                  st.stepLabel.isEmpty ? 'Instalando…' : st.stepLabel,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              Text(
+                '${pct.toStringAsFixed(0)}%',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: colors.accent,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: OcSpace.md),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: st.fraction,
+              minHeight: 6,
+              backgroundColor: colors.surfaceOverlay,
+              valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+            ),
+          ),
+          if (runtime.logs.isNotEmpty) ...<Widget>[
+            const SizedBox(height: OcSpace.sm),
+            Text(
+              runtime.logs.last,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.textSecondary,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Login page: ChatGPT device-code (primary) with the waiting card
+/// (code + verification URL + copy + browser + cancel), API key secondary —
+/// the real `account/login/start` flow from the original app.
+class _LoginPage extends ConsumerStatefulWidget {
+  const _LoginPage({
+    required this.s,
+    required this.colors,
+    required this.onDone,
+  });
+  final AppStrings s;
+  final OcColors colors;
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<_LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<_LoginPage> {
+  final TextEditingController _keyCtrl = TextEditingController();
+  bool _apiKeyMode = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings s = widget.s;
+    final AccountUiState account = ref.watch(accountProvider);
+    final bool loggedIn = account.loggedIn || account.account != null;
+
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Icon(
+              loggedIn
+                  ? Icons.check_circle_rounded
+                  : Icons.person_outline_rounded,
+              size: 64,
+              color: loggedIn ? Colors.green.shade400 : widget.colors.accent,
+            ),
+            const SizedBox(height: OcSpace.lg),
+            Text(
+              loggedIn ? s.loginDone : s.onboardKeyTitle,
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.sm),
+            Text(
+              s.onboardKeyBody,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: widget.colors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.xl),
+            if (account.pendingLogin != null)
+              _DeviceLoginCard(
+                pending: account.pendingLogin!,
+                colors: widget.colors,
+                onCancel: () =>
+                    ref.read(accountProvider.notifier).cancelPendingLogin(),
+              )
+            else if (loggedIn)
+              FilledButton.icon(
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: Text(s.start),
+                onPressed: widget.onDone,
+              )
+            else if (!account.busy) ...<Widget>[
+              FilledButton.icon(
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text(s.loginContinueChatgpt),
+                onPressed: () =>
+                    ref.read(accountProvider.notifier).startChatgptLogin(),
+              ),
+              const SizedBox(height: OcSpace.sm),
+              TextButton(
+                onPressed: () => setState(() => _apiKeyMode = !_apiKeyMode),
+                child: Text(s.loginUseApiKey),
+              ),
+              if (_apiKeyMode) ...<Widget>[
+                const SizedBox(height: OcSpace.sm),
+                TextField(
+                  controller: _keyCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    hintText: s.apiKeyHint,
+                    prefixIcon: const Icon(Icons.key_rounded, size: 18),
+                  ),
+                ),
+                const SizedBox(height: OcSpace.sm),
+                OutlinedButton(
+                  onPressed: () => ref
+                      .read(accountProvider.notifier)
+                      .loginWithApiKey(_keyCtrl.text),
+                  child: Text(s.save),
+                ),
+              ],
+            ] else
+              const Center(child: CircularProgressIndicator()),
+            if (account.lastError != null) ...<Widget>[
+              const SizedBox(height: OcSpace.md),
+              Text(
+                account.lastError!,
+                style: TextStyle(color: widget.colors.danger, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _DeviceLoginCard extends StatelessWidget {
+  const _DeviceLoginCard({
+    required this.pending,
+    required this.colors,
+    required this.onCancel,
+  });
+  final DeviceLoginUi pending;
+  final OcColors colors;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings s = context.s;
+    return Container(
+      padding: const EdgeInsets.all(OcSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(OcRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const _PulsingDot(),
+              const SizedBox(width: OcSpace.sm),
+              Expanded(child: Text(s.loginWaiting)),
+            ],
+          ),
+          if (pending.code != null) ...<Widget>[
+            const SizedBox(height: OcSpace.lg),
+            Text(
+              pending.code!,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                color: colors.accent,
+                letterSpacing: 6,
+                fontWeight: FontWeight.w700,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: OcSpace.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: Text(s.loginCopyCode),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: pending.code!));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(s.loginCopyCode)));
+                }
+              },
+            ),
+          ],
+          const SizedBox(height: OcSpace.md),
+          Text(pending.url, textAlign: TextAlign.center),
+          const SizedBox(height: OcSpace.sm),
+          FilledButton.icon(
+            icon: const Icon(Icons.open_in_new_rounded, size: 16),
+            label: Text(s.loginOpenBrowser),
+            onPressed: () async {
+              final Uri uri = Uri.tryParse(pending.url) ?? Uri();
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+          ),
+          const SizedBox(height: OcSpace.md),
+          Text(
+            s.loginAutoAdvance,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: OcSpace.sm),
+          TextButton(onPressed: onCancel, child: Text(s.cancel)),
+        ],
+      ),
+    );
+  }
+}
+
+class _PulsingDot extends StatefulWidget {
+  const _PulsingDot();
+
+  @override
+  State<_PulsingDot> createState() => _PulsingDotState();
+}
+
+class _PulsingDotState extends State<_PulsingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.3, end: 1.0).animate(_ctrl),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.amber.shade400,
+        ),
+      ),
     );
   }
 }

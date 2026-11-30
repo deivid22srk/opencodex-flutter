@@ -13,9 +13,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/codex/codex_client.dart';
+import '../core/codex/wire_types.dart';
 import '../core/config/app_settings.dart';
 import '../core/config/exec_env.dart';
 import '../core/config/mcp_client.dart';
+import '../core/runtime/downloader.dart';
+import '../core/runtime/foreground_service.dart';
 import '../core/runtime/rootfs_installer.dart';
 import '../core/runtime/runtime_manager.dart';
 import '../design_system/oc_palette.dart';
@@ -81,11 +84,26 @@ class RuntimeState {
 class RuntimeController extends AsyncNotifier<RuntimeState> {
   ProotTransport? _transport;
   CodexClient? _client;
+  StreamSubscription<String>? _logSub;
+  StreamSubscription<int>? _exitSub;
+  StreamSubscription<UiEvent>? _eventSub;
+  final StreamController<UiEvent> _events =
+      StreamController<UiEvent>.broadcast();
 
   CodexClient? get client => _client;
 
+  /// Global stream of app-server UiEvents (login, approvals, turns…).
+  /// Independent of screens: session, account and notifications subscribe here.
+  Stream<UiEvent> get events => _events.stream;
+
   @override
   Future<RuntimeState> build() async {
+    ref.onDispose(() {
+      _logSub?.cancel();
+      _exitSub?.cancel();
+      _eventSub?.cancel();
+      _events.close();
+    });
     final Directory base = await resolveRuntimeBaseDir();
     final RootfsInstaller installer = RootfsInstaller(base);
     if (installer.isInstalled) {
@@ -94,27 +112,32 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     return RuntimeState(status: const RuntimeNotInstalled());
   }
 
+  /// Installs the runtime, emitting monotonic progress. The Android
+  /// foreground service keeps the process alive during the (potentially
+  /// long) downloads.
   Future<void> install() async {
     final Directory base = await resolveRuntimeBaseDir();
     final RootfsInstaller installer = RootfsInstaller(base);
     final List<String> logs = state.value?.logs ?? <String>[];
     state = AsyncData(
       RuntimeState(
-        status: const RuntimeInstalling(fraction: 0, stepLabel: ''),
+        status: const RuntimeInstalling(fraction: 0, stepLabel: 'iniciando…'),
         logs: logs,
       ),
     );
+    await RuntimeForegroundService.start();
     try {
       await installer.install(
         cancelToken: null,
         onProgress: (InstallProgress p) {
           final double f = p.fraction.clamp(0.0, 1.0);
+          final String detail = p.detail == null ? '' : ' · ${p.detail}';
           state = AsyncData(
             RuntimeState(
               status: RuntimeInstalling(
                 fraction: f,
                 stepLabel:
-                    '${p.step.label}${p.detail != null ? ' · ${p.detail}' : ''}',
+                    'Etapa ${p.stepIndex}/${p.stepCount} — ${p.step.label}$detail',
               ),
               logs: state.value?.logs ?? logs,
             ),
@@ -128,21 +151,30 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         ),
       );
     } catch (e) {
+      final List<String> messages = <String>[
+        'Falha na instalação: $e',
+        if (e is Sha256MismatchException || e is IncompleteDownloadException)
+          'O download será retomado do ponto válido na próxima tentativa.'
+        else
+          'Verifique a conexão e tente novamente.',
+      ];
       state = AsyncData(
         RuntimeState(
-          status: RuntimeError('Falha na instalação: $e'),
+          status: RuntimeError(messages.join('\n')),
           logs: state.value?.logs ?? logs,
         ),
       );
+    } finally {
+      await RuntimeForegroundService.stop();
     }
   }
 
   /// Starts the runtime + codex client handshake. Returns the client.
   Future<CodexClient?> start() async {
     final RuntimeState current = state.value ?? const RuntimeState();
-    final AppSettings settings = ref.read(settingsProvider);
-    if (current.status is RuntimeRunning) return _client;
+    if (current.status is RuntimeRunning && _client != null) return _client;
 
+    final AppSettings settings = ref.read(settingsProvider);
     final Directory base = await resolveRuntimeBaseDir();
     final ProotTransport transport = ProotTransport(
       base,
@@ -151,37 +183,58 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         githubToken: settings.githubToken,
       ),
     );
-    transport.logs.listen((String line) {
+    await _logSub?.cancel();
+    await _exitSub?.cancel();
+    _logSub = transport.logs.listen((String line) {
       final List<String> logs = <String>[
         ...(state.value?.logs ?? <String>[]),
         line,
       ];
       if (logs.length > 500) logs.removeRange(0, logs.length - 500);
-      state = AsyncData(state.value!.copyWith(logs: logs));
+      final RuntimeState? s = state.value;
+      if (s != null) state = AsyncData(s.copyWith(logs: logs));
     });
-    transport.exited.listen((int code) {
-      state = AsyncData(
-        state.value!.copyWith(
-          status: RuntimeError('Runtime encerrado (código $code)'),
-        ),
-      );
+    _exitSub = transport.exited.listen((int code) {
+      final RuntimeState? s = state.value;
+      if (s != null) {
+        state = AsyncData(
+          s.copyWith(status: RuntimeError('Runtime encerrado (código $code)')),
+        );
+      }
+      _eventSub?.cancel();
+      _eventSub = null;
+      RuntimeForegroundService.stop();
     });
 
+    await RuntimeForegroundService.start();
     await transport.start();
     final CodexClient client = CodexClient(transport);
     await client.connect();
     _transport = transport;
     _client = client;
-    state = AsyncData(state.value!.copyWith(status: const RuntimeRunning()));
+    await _eventSub?.cancel();
+    _eventSub = client.events.listen(_events.add, cancelOnError: false);
+    state = AsyncData(
+      (state.value ?? const RuntimeState(status: RuntimeReady())).copyWith(
+        status: const RuntimeRunning(),
+      ),
+    );
     return client;
   }
 
   Future<void> stop() async {
+    await _eventSub?.cancel();
+    _eventSub = null;
     await _client?.dispose();
     _client = null;
     await _transport?.stop();
     _transport = null;
-    state = AsyncData(state.value!.copyWith(status: const RuntimeReady()));
+    await RuntimeForegroundService.stop();
+    state = AsyncData(
+      (state.value ?? const RuntimeState()).copyWith(
+        status: const RuntimeReady(),
+      ),
+    );
   }
 }
 
@@ -189,6 +242,180 @@ final AsyncNotifierProvider<RuntimeController, RuntimeState> runtimeProvider =
     AsyncNotifierProvider<RuntimeController, RuntimeState>(
       RuntimeController.new,
     );
+
+// ---------------------------------------------------------------------------
+// Account (ChatGPT device-code login / API key) — mirrors LoginScreen.kt flow
+// ---------------------------------------------------------------------------
+
+/// Pending device-code login shown on the login card (code + verification URL).
+class DeviceLoginUi {
+  const DeviceLoginUi({required this.loginId, required this.url, this.code});
+  final String loginId;
+  final String url;
+  final String? code;
+}
+
+class AccountUiState {
+  const AccountUiState({
+    this.busy = false,
+    this.pendingLogin,
+    this.account,
+    this.lastError,
+    this.loggedIn = false,
+  });
+  final bool busy;
+
+  /// Non-null while waiting for the user to authorize (device code card).
+  final DeviceLoginUi? pendingLogin;
+  final AccountState? account;
+  final String? lastError;
+  final bool loggedIn;
+
+  AccountUiState copyWith({
+    bool? busy,
+    DeviceLoginUi? pendingLogin,
+    bool clearPendingLogin = false,
+    AccountState? account,
+    String? lastError,
+    bool clearError = false,
+    bool? loggedIn,
+  }) {
+    return AccountUiState(
+      busy: busy ?? this.busy,
+      pendingLogin: clearPendingLogin
+          ? null
+          : (pendingLogin ?? this.pendingLogin),
+      account: account ?? this.account,
+      lastError: clearError ? null : (lastError ?? this.lastError),
+      loggedIn: loggedIn ?? this.loggedIn,
+    );
+  }
+}
+
+class AccountController extends Notifier<AccountUiState> {
+  StreamSubscription<UiEvent>? _sub;
+
+  @override
+  AccountUiState build() {
+    ref.onDispose(() => _sub?.cancel());
+    _sub = ref.watch(runtimeProvider.notifier).events.listen(_onEvent);
+    return const AccountUiState();
+  }
+
+  Future<CodexClient?> _client() async {
+    final RuntimeController runtime = ref.read(runtimeProvider.notifier);
+    return runtime.start();
+  }
+
+  /// Primary path: ChatGPT device-code login (browser fallback handled by
+  /// the client, same as CodexClient.kt).
+  Future<void> startChatgptLogin() async {
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final CodexClient? client = await _client();
+      if (client == null) {
+        state = state.copyWith(
+          busy: false,
+          lastError: 'Runtime indisponível — instale o ambiente primeiro',
+        );
+        return;
+      }
+      final DeviceLogin login = await client.startChatgptLogin();
+      state = state.copyWith(
+        busy: false,
+        pendingLogin: DeviceLoginUi(
+          loginId: login.loginId,
+          url: login.url,
+          code: login.code,
+        ),
+      );
+    } catch (e) {
+      state = state.copyWith(busy: false, lastError: 'Login falhou: $e');
+    }
+  }
+
+  Future<void> loginWithApiKey(String key) async {
+    final String trimmed = key.trim();
+    if (trimmed.isEmpty) {
+      state = state.copyWith(lastError: 'Chave de API vazia');
+      return;
+    }
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final CodexClient? client = await _client();
+      if (client == null) {
+        state = state.copyWith(
+          busy: false,
+          lastError: 'Runtime indisponível — instale o ambiente primeiro',
+        );
+        return;
+      }
+      await client.loginWithApiKey(trimmed);
+      await refreshAccount();
+      state = state.copyWith(busy: false, loggedIn: true, clearError: true);
+    } catch (e) {
+      state = state.copyWith(busy: false, lastError: 'Login falhou: $e');
+    }
+  }
+
+  Future<void> cancelPendingLogin() async {
+    final DeviceLoginUi? pending = state.pendingLogin;
+    if (pending == null) return;
+    try {
+      final CodexClient? client = await _client();
+      if (client != null) await client.cancelLogin(pending.loginId);
+    } catch (_) {}
+    state = state.copyWith(clearPendingLogin: true);
+  }
+
+  Future<void> logout() async {
+    try {
+      final CodexClient? client = await _client();
+      if (client != null) await client.logout();
+    } catch (_) {}
+    state = const AccountUiState();
+  }
+
+  Future<void> refreshAccount() async {
+    try {
+      final CodexClient? client = await _client();
+      if (client == null) return;
+      final AccountState info = await client.account();
+      state = state.copyWith(
+        account: info,
+        loggedIn: info.type != null && info.type!.isNotEmpty,
+        clearError: true,
+      );
+    } catch (_) {
+      // Not logged in / runtime down: leave state as-is.
+    }
+  }
+
+  void _onEvent(UiEvent event) {
+    if (event is LoginCompletedEvent) {
+      if (event.success) {
+        state = state.copyWith(
+          clearPendingLogin: true,
+          busy: false,
+          loggedIn: true,
+          clearError: true,
+        );
+        refreshAccount();
+      } else {
+        state = state.copyWith(
+          clearPendingLogin: true,
+          busy: false,
+          lastError: 'Login falhou: ${event.error ?? 'erro'}',
+        );
+      }
+    } else if (event is AccountUpdatedEvent) {
+      refreshAccount();
+    }
+  }
+}
+
+final NotifierProvider<AccountController, AccountUiState> accountProvider =
+    NotifierProvider<AccountController, AccountUiState>(AccountController.new);
 
 // ---------------------------------------------------------------------------
 // Session (chat)

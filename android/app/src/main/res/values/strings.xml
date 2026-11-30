@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oc_channel_name">Runtime do Codex</string>
+    <string name="oc_channel_description">Mantém o agente e o download do ambiente ativos</string>
+    <string name="oc_notification_title">OpenCodex</string>
+</resources>

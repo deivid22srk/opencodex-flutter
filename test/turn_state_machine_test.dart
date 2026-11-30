@@ -7,7 +7,10 @@ void main() {
     test('delta stream: begin, append, finish', () {
       final TurnStateMachine sm = TurnStateMachine();
       sm.onTurnStarted('t1', 'th1');
-      expect(sm.onDelta('i1', 'Ola', 'th1', 't1').single, isA<BeginStreamEffect>());
+      expect(
+        sm.onDelta('i1', 'Ola', 'th1', 't1').single,
+        isA<BeginStreamEffect>(),
+      );
       final List<TurnEffect> effects = sm.onDelta('i1', ' mundo', 'th1', 't1');
       expect(effects.single, isA<AppendStreamEffect>());
       final List<TurnEffect> done = sm.onItemCompleted(
@@ -33,7 +36,11 @@ void main() {
     test('repeated item completion never duplicates (upsert by id)', () {
       final TurnStateMachine sm = TurnStateMachine();
       sm.onTurnStarted('t1', 'th1');
-      final ItemInfo item = ItemInfo(id: 'c1', type: 'commandExecution', command: 'ls');
+      final ItemInfo item = ItemInfo(
+        id: 'c1',
+        type: 'commandExecution',
+        command: 'ls',
+      );
       sm.onItemCompleted(item, 'th1', 't1');
       final List<TurnEffect> effects = sm.onItemCompleted(item, 'th1', 't1');
       expect(effects.length, 1);
@@ -51,7 +58,12 @@ void main() {
       final TurnStateMachine sm = TurnStateMachine();
       sm.onTurnStarted('t1', 'th1');
       sm.onDelta('i1', 'texto', 'th1', 't1');
-      final List<TurnEffect> effects = sm.onTurnCompleted('completed', null, 't1', 'th1');
+      final List<TurnEffect> effects = sm.onTurnCompleted(
+        'completed',
+        null,
+        't1',
+        'th1',
+      );
       expect(effects.first, isA<DropStreamEffect>());
       expect(effects.last, isA<EndTurnEffect>());
       expect(sm.snapshot.active, isFalse);

@@ -88,3 +88,13 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Atalhos de teclado (tablet/desktop) | 🟡 | Composer com IME actions e Enter envia; atalhos globais (Ctrl+K etc.) na v0.2. |
 | Estados vazio/erro/carregamento | ✅ | `EmptyState`, banners de erro com retry, spinners/skeleton na timeline. |
 | Onboarding | ✅ | 3 passos (boas-vindas → setup do ambiente → chave) + instalação retomável. |
+
+## Rodada de correções (feedback do usuário, 30/11/2026)
+
+| Problema reportado | Status | Correção |
+|---|---|---|
+| Setup não mostrava progresso de download | ✅ | `_SetupPage` escuta `runtimeProvider` (fracao global ponderada por fase, "Etapa i/6 — label · MB / MB", % e log); tela Ambiente também. `RootfsInstaller.install` emite progresso monotônico com pesos (`0.40/0.06/0.24/0.20/0.02/0.08`). |
+| Sem serviço foreground | ✅ | `RuntimeService.kt` (porta do original): notification channel `opencodex_runtime`, partial WakeLock 10 min, START_STICKY; MethodChannel `opencodex/runtime_service`; permissões `FOREGROUND_SERVICE` + `WAKE_LOCK`; iniciado na instalação e enquanto o runtime roda; parado ao encerrar. |
+| "SHA-256 não confere" | ✅ | `Downloader` valida `Content-Range` no 206 (CDN respondendo do byte 0 reinicia do zero — bug exato corrigido no original), trata HTTP 416 (arquivo completo → verifica hash), checa leitura incompleta (`read != total` → remove parcial), apaga arquivo corrompido com mensagem com esperado/recebido. 5 testes de regressão (`test/downloader_test.dart`) simulando CDN mentirosa via servidor HTTP local. |
+| Sem login ChatGPT | ✅ | Onboarding página 3: "Entrar com ChatGPT" → `account/login/start {type: chatgptDeviceCode}` com fallback browser (`{type: chatgpt, useHostedLoginSuccessPage, appBrand}`); card de device code (código + URL + copiar + abrir navegador + cancelar); auto-avança no `account/login/completed`; Ajustes → Conta (conta via `account/read` + logout com confirmação). |
+| Integração completa com o app-server | ✅ | Painel "Recursos do Codex" (5 abas: Modelos via `model/list`, Segurança via `config/read`+`config/batchWrite` com avisos de risco proot, Conversas com renomear/bifurcar/arquivar/apagar, Arquivos via `fuzzyFileSearch` inserindo `@menção` no composer, Status com limites via `account/rateLimits/read`); `config/batchWrite` corrigido para o schema real (`edits[{keyPath,value,mergeStrategy}]` + `reloadUserConfig`); `thread/start` aceita `model`/`approvalPolicy`/`sandbox`; notificações de fim de turno e aprovação (`FeatureNotifications.kt` port); importar `codex .tar.gz` do dispositivo; "Reparar ambiente" (code-mode host); runtime não instala silenciosamente ao ligar (erro claro no lugar). |

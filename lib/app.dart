@@ -1,5 +1,7 @@
-/// App root: themes + router + localization.
+/// App root: themes + router + localization + event-driven notifications.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -7,7 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'application/providers.dart';
+import 'core/codex/wire_types.dart';
 import 'core/config/app_settings.dart';
+import 'core/notifications/oc_notifications.dart';
+import 'core/runtime/foreground_service.dart';
 import 'design_system/oc_palette.dart';
 import 'design_system/theme.dart';
 import 'router.dart';
@@ -22,6 +27,37 @@ class OpenCodexApp extends ConsumerStatefulWidget {
 class _OpenCodexAppState extends ConsumerState<OpenCodexApp> {
   GoRouter? _router;
   bool _routerOnboarded = true;
+  StreamSubscription<dynamic>? _eventsSub;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(() async {
+      await OcNotifications.init();
+      await RuntimeForegroundService.requestNotificationPermission();
+      _eventsSub = ref.read(runtimeProvider.notifier).events.listen((
+        event,
+      ) async {
+        final AppSettings settings = ref.read(settingsProvider);
+        if (!settings.notifyOnTurnComplete) return;
+        if (event is TurnCompletedEvent) {
+          await OcNotifications.showTurnCompleted(event.status);
+        } else if (event is ApprovalEvent) {
+          await OcNotifications.showApprovalPending(
+            event.request.titleKind == ApprovalTitleKind.command
+                ? 'executar comando'
+                : 'revisar alterações',
+          );
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _eventsSub?.cancel();
+    super.dispose();
+  }
 
   GoRouter _buildRouter(bool onboarded) => buildRouter(onboarded: onboarded);
 

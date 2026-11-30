@@ -110,6 +110,28 @@ class AppStrings {
   String get emptyChatTitle => get('emptyChatTitle');
   String get emptyChatBody => get('emptyChatBody');
 
+  // Setup progress & login (feature parity with the original app)
+  String get setupStepOf => get('setupStepOf');
+  String get loginContinueChatgpt => get('loginContinueChatgpt');
+  String get loginUseApiKey => get('loginUseApiKey');
+  String get loginWaiting => get('loginWaiting');
+  String get loginCopyCode => get('loginCopyCode');
+  String get loginOpenBrowser => get('loginBrowser');
+  String get loginAutoAdvance => get('loginAutoAdvance');
+  String get loginDone => get('loginDone');
+  String get accountSection => get('accountSection');
+  String get logout => get('logout');
+  String get logoutConfirm => get('logoutConfirm');
+  String get featurePanelTitle => get('featurePanelTitle');
+  String get usageLimits => get('usageLimits');
+  String get requiresChatgpt => get('requiresChatgpt');
+  String get importCodex => get('importCodex');
+  String get repairEnvironment => get('repairEnvironment');
+  String get repairEnvironmentDone => get('repairEnvironmentDone');
+  String get importCodexDone => get('importCodexDone');
+  String get active => get('active');
+  String get defaultModel => get('defaultModel');
+
   static const Map<String, String> _pt = <String, String>{
     'appName': 'OpenCodex',
     'cancel': 'Cancelar',
@@ -195,6 +217,26 @@ class AppStrings {
     'onboardingNext': 'Continuar',
     'emptyChatTitle': 'O que vamos construir?',
     'emptyChatBody': 'Peça uma tarefa ao agente. Ele executa comandos, edita arquivos e mostra os diffs aqui.',
+    'setupStepOf': 'Etapa %d de %d',
+    'loginContinueChatgpt': 'Entrar com ChatGPT',
+    'loginUseApiKey': 'Usar chave de API',
+    'loginWaiting': 'Aguardando autorização…',
+    'loginCopyCode': 'Copiar código',
+    'loginBrowser': 'Abrir navegador',
+    'loginAutoAdvance': 'Ao autorizar, você entra automaticamente.',
+    'loginDone': 'Login concluído — bem-vindo!',
+    'accountSection': 'Conta',
+    'logout': 'Sair da conta',
+    'logoutConfirm': 'Sair da conta ChatGPT neste dispositivo?',
+    'featurePanelTitle': 'Recursos do Codex',
+    'usageLimits': 'Limites de uso',
+    'requiresChatgpt': 'Requer login ChatGPT',
+    'importCodex': 'Importar codex .tar.gz do dispositivo',
+    'repairEnvironment': 'Reparar ambiente (code-mode host)',
+    'repairEnvironmentDone': 'Ambiente reparado.',
+    'importCodexDone': 'Binário do Codex importado.',
+    'active': 'ativo',
+    'defaultModel': 'padrão',
   };
 
   static const Map<String, String> _en = <String, String>{
@@ -282,6 +324,26 @@ class AppStrings {
     'onboardingNext': 'Continue',
     'emptyChatTitle': 'What should we build?',
     'emptyChatBody': 'Give the agent a task. It runs commands, edits files and shows the diffs here.',
+    'setupStepOf': 'Step %d of %d',
+    'loginContinueChatgpt': 'Continue with ChatGPT',
+    'loginUseApiKey': 'Use API key',
+    'loginWaiting': 'Waiting for authorization…',
+    'loginCopyCode': 'Copy code',
+    'loginBrowser': 'Open browser',
+    'loginAutoAdvance': 'Once authorized, you are signed in automatically.',
+    'loginDone': 'Login complete — welcome!',
+    'accountSection': 'Account',
+    'logout': 'Sign out',
+    'logoutConfirm': 'Sign out of your ChatGPT account on this device?',
+    'featurePanelTitle': 'Codex features',
+    'usageLimits': 'Usage limits',
+    'requiresChatgpt': 'Requires ChatGPT login',
+    'importCodex': 'Import codex .tar.gz from device',
+    'repairEnvironment': 'Repair environment (code-mode host)',
+    'repairEnvironmentDone': 'Environment repaired.',
+    'importCodexDone': 'Codex binary imported.',
+    'active': 'active',
+    'defaultModel': 'default',
   };
 }
 

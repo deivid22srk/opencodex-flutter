@@ -179,10 +179,20 @@ class CodexClient {
         .toList(growable: false);
   }
 
-  Future<String> newThread(String cwd) async {
+  /// `thread/start` accepts model/approvalPolicy/sandbox (FeatureProtocol.kt).
+  Future<String> newThread(
+    String cwd, {
+    String? model,
+    String? approvalPolicy,
+    String? sandbox,
+  }) async {
     final Object? result = await call('thread/start', <String, dynamic>{
       'cwd': cwd,
       'serviceName': 'opencodex',
+      if (model != null && model.isNotEmpty) 'model': model,
+      if (approvalPolicy != null && approvalPolicy.isNotEmpty)
+        'approvalPolicy': approvalPolicy,
+      if (sandbox != null && sandbox.isNotEmpty) 'sandbox': sandbox,
     });
     final Map<String, dynamic> obj = result as Map<String, dynamic>;
     final Map<String, dynamic>? thread = obj['thread'] as Map<String, dynamic>?;
@@ -313,9 +323,27 @@ class CodexClient {
   }
 
   Future<void> configBatchWrite(Map<String, String> values) async {
+    if (values.isEmpty) return;
+    // Schema (0.172): edits[{keyPath, value, mergeStrategy}] + reloadUserConfig.
+    // Only whitelisted keys, never secrets — same rule as FeatureProtocol.kt.
+    const Set<String> allowed = <String>{
+      'model',
+      'model_reasoning_effort',
+      'approval_policy',
+      'sandbox_mode',
+    };
     await call('config/batchWrite', <String, dynamic>{
-      'patch': values,
-      'mergeStrategy': 'upsert',
+      'edits': values.entries
+          .where((MapEntry<String, String> e) => allowed.contains(e.key))
+          .map(
+            (MapEntry<String, String> e) => <String, dynamic>{
+              'keyPath': e.key,
+              'value': e.value,
+              'mergeStrategy': 'upsert',
+            },
+          )
+          .toList(),
+      'reloadUserConfig': true,
     });
   }
 

@@ -14,7 +14,9 @@ void main() {
 
     test('ignores comments and multiple data lines', () {
       final SseParser parser = SseParser();
-      final List<String> events = parser.feed(': keepalive\ndata: a\ndata: b\n\n');
+      final List<String> events = parser.feed(
+        ': keepalive\ndata: a\ndata: b\n\n',
+      );
       expect(events, <String>['a\nb']);
     });
   });
@@ -37,13 +39,26 @@ void main() {
       final FileDiff f = files.single;
       expect(f.displayPath, 'main.py');
       expect(f.hunks, hasLength(1));
-      expect(f.hunks.single.lines.where((DiffLine l) => l.kind == DiffLineKind.add).length, 2);
-      expect(f.hunks.single.lines.where((DiffLine l) => l.kind == DiffLineKind.remove).length, 1);
+      expect(
+        f.hunks.single.lines
+            .where((DiffLine l) => l.kind == DiffLineKind.add)
+            .length,
+        2,
+      );
+      expect(
+        f.hunks.single.lines
+            .where((DiffLine l) => l.kind == DiffLineKind.remove)
+            .length,
+        1,
+      );
     });
 
     test('applies hunks correctly', () {
       final List<FileDiff> files = parseUnifiedDiff(diff);
-      final String result = applyHunks('def main():\n    print("oi")\n    return 0\n', files.single.hunks);
+      final String result = applyHunks(
+        'def main():\n    print("oi")\n    return 0\n',
+        files.single.hunks,
+      );
       expect(result, contains('olá'));
       expect(result, contains('mundo'));
       expect(result, isNot(contains('"oi"')));

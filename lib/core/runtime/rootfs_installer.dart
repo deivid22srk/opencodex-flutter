@@ -1,6 +1,9 @@
 /// Rootfs installer — Dart port of the 6-step flow in `RootfsInstaller.kt`,
 /// plus proot and the official Codex binary download, using package:archive
 /// for the POSIX tar extraction (dirs, symlinks, permissions).
+///
+/// Progress is a single monotonic 0→1 fraction with per-phase weights
+/// (RootfsInstaller.kt `phaseWeights`), so the UI bar never jumps backwards.
 library;
 
 import 'dart:io';
@@ -24,9 +27,23 @@ enum InstallStep {
 }
 
 class InstallProgress {
-  InstallProgress({required this.step, required this.fraction, this.detail});
+  InstallProgress({
+    required this.step,
+    required this.fraction,
+    this.stepIndex = 0,
+    this.stepCount = 6,
+    this.detail,
+  });
   final InstallStep step;
+
+  /// Global, monotonic progress 0..1 across the whole install.
   final double fraction;
+
+  /// 1-based index of the current step (for "etapa i de 6").
+  final int stepIndex;
+  final int stepCount;
+
+  /// Human detail, e.g. "42 MB / 70 MB" or "extraindo…".
   final String? detail;
 }
 
@@ -52,7 +69,17 @@ class RootfsInstaller {
       prootBinary.existsSync() &&
       rootfs.existsSync();
 
-  /// Runs the whole install pipeline, emitting progress per step.
+  /// Per-phase weights (sum = 1.0) — rootfs dominates, mirroring the original.
+  static const Map<InstallStep, double> _weights = <InstallStep, double>{
+    InstallStep.rootfs: 0.40,
+    InstallStep.proot: 0.06,
+    InstallStep.codex: 0.24,
+    InstallStep.codeModeHost: 0.20,
+    InstallStep.resolv: 0.02,
+    InstallStep.config: 0.08,
+  };
+
+  /// Runs the whole install pipeline, emitting monotonic progress per step.
   Future<void> install({
     void Function(InstallProgress p)? onProgress,
     CancelToken? cancelToken,
@@ -60,6 +87,36 @@ class RootfsInstaller {
     await cacheDir.create(recursive: true);
     await prootDir.create(recursive: true);
 
+    final List<InstallStep> steps = <InstallStep>[
+      InstallStep.rootfs,
+      InstallStep.proot,
+      InstallStep.codex,
+      InstallStep.codeModeHost,
+      InstallStep.resolv,
+      InstallStep.config,
+    ];
+    double doneWeight = 0;
+    void emit(
+      InstallStep step,
+      double localFraction,
+      String? detail, {
+      double? doneOverride,
+    }) {
+      final double weight = _weights[step] ?? 0.1;
+      final double base = doneOverride ?? doneWeight;
+      final double global = (base + weight * localFraction).clamp(0.0, 1.0);
+      onProgress?.call(
+        InstallProgress(
+          step: step,
+          fraction: global,
+          stepIndex: steps.indexOf(step) + 1,
+          stepCount: steps.length,
+          detail: detail,
+        ),
+      );
+    }
+
+    // ---- rootfs ----
     if (!rootfs.existsSync()) {
       await _downloadAndExtract(
         step: InstallStep.rootfs,
@@ -67,11 +124,16 @@ class RootfsInstaller {
         sha256: OcRuntimeConfig.rootfsSha256,
         dest: rootfs,
         cacheName: 'rootfs-debian-arm64.tar.gz',
-        onProgress: onProgress,
+        onProgress: (double local, String? detail) =>
+            emit(InstallStep.rootfs, local, detail),
         cancelToken: cancelToken,
       );
+    } else {
+      emit(InstallStep.rootfs, 1.0, 'já presente');
     }
+    doneWeight += _weights[InstallStep.rootfs]!;
 
+    // ---- proot ----
     if (!prootBinary.existsSync()) {
       await _downloadAndExtract(
         step: InstallStep.proot,
@@ -80,11 +142,16 @@ class RootfsInstaller {
         shaUrl: OcRuntimeConfig.prootShaUrl,
         dest: prootDir,
         cacheName: 'proot-arm64.tar.gz',
-        onProgress: onProgress,
+        onProgress: (double local, String? detail) =>
+            emit(InstallStep.proot, local, detail),
         cancelToken: cancelToken,
       );
+    } else {
+      emit(InstallStep.proot, 1.0, 'já presente');
     }
+    doneWeight += _weights[InstallStep.proot]!;
 
+    // ---- codex binary ----
     if (!codexBinary.existsSync()) {
       await _downloadAndExtract(
         step: InstallStep.codex,
@@ -92,33 +159,49 @@ class RootfsInstaller {
         sha256: OcRuntimeConfig.codexSha256,
         dest: rootfs,
         cacheName: 'codex-musl.tar.gz',
-        onProgress: onProgress,
+        onProgress: (double local, String? detail) =>
+            emit(InstallStep.codex, local, detail),
         cancelToken: cancelToken,
       );
+    } else {
+      emit(InstallStep.codex, 1.0, 'já presente');
     }
+    doneWeight += _weights[InstallStep.codex]!;
 
+    // ---- code-mode host (companion binary; best effort like the original) ----
     if (!codeModeHostBinary.existsSync()) {
-      await _downloadAndExtract(
-        step: InstallStep.codeModeHost,
-        url: OcRuntimeConfig.codeModeHostUrl,
-        sha256: OcRuntimeConfig.codeModeHostSha256,
-        dest: rootfs,
-        cacheName: 'codex-code-mode-host.tar.gz',
-        onProgress: onProgress,
-        cancelToken: cancelToken,
-      );
+      try {
+        await _downloadAndExtract(
+          step: InstallStep.codeModeHost,
+          url: OcRuntimeConfig.codeModeHostUrl,
+          sha256: OcRuntimeConfig.codeModeHostSha256,
+          dest: rootfs,
+          cacheName: 'codex-code-mode-host.tar.gz',
+          onProgress: (double local, String? detail) =>
+              emit(InstallStep.codeModeHost, local, detail),
+          cancelToken: cancelToken,
+        );
+      } catch (_) {
+        // Do not fail setup: the app remains usable in chat-only mode.
+        emit(InstallStep.codeModeHost, 1.0, 'opcional (falhou — chat ok)');
+      }
+    } else {
+      emit(InstallStep.codeModeHost, 1.0, 'já presente');
     }
-    onProgress?.call(InstallProgress(step: InstallStep.resolv, fraction: 0.9));
+    doneWeight += _weights[InstallStep.codeModeHost]!;
+
+    // ---- config ----
+    emit(InstallStep.resolv, 0.5, 'resolv.conf');
     await _writeResolvConf();
-
-    onProgress?.call(InstallProgress(step: InstallStep.config, fraction: 0.95));
+    doneWeight += _weights[InstallStep.resolv]!;
+    emit(InstallStep.config, 0.5, 'config.toml');
     await _ensureConfigToml();
-
-    onProgress?.call(InstallProgress(step: InstallStep.config, fraction: 1.0));
+    emit(InstallStep.config, 1.0, 'permissões');
     await _chmodExec(codexBinary);
     await _chmodExec(codeModeHostBinary);
     await _chmodExec(prootBinary);
     await _chmodExec(prootLoader);
+    emit(InstallStep.config, 1.0, 'concluído', doneOverride: 1.0);
   }
 
   /// Imports a user-provided `codex musl.tar.gz` from the device (parity with
@@ -128,6 +211,23 @@ class RootfsInstaller {
     await _chmodExec(codexBinary);
   }
 
+  /// Self-heal used by "Reparar ambiente": reinstalls only the companion
+  /// code-mode host when it is missing (RootfsInstaller.kt
+  /// `codeModeHostOnStartup`). Succeeds immediately when already present.
+  Future<void> repairCodeModeHost() async {
+    if (codeModeHostBinary.existsSync()) return;
+    await cacheDir.create(recursive: true);
+    await _downloadAndExtract(
+      step: InstallStep.codeModeHost,
+      url: OcRuntimeConfig.codeModeHostUrl,
+      sha256: OcRuntimeConfig.codeModeHostSha256,
+      dest: rootfs,
+      cacheName: 'codex-code-mode-host.tar.gz',
+      onProgress: (double local, String? detail) {},
+    );
+    await _chmodExec(codeModeHostBinary);
+  }
+
   Future<void> _downloadAndExtract({
     required InstallStep step,
     required String url,
@@ -135,28 +235,36 @@ class RootfsInstaller {
     required String cacheName,
     String? sha256,
     String? shaUrl,
-    void Function(InstallProgress p)? onProgress,
+    required void Function(double localFraction, String? detail) onProgress,
     CancelToken? cancelToken,
   }) async {
     final String archivePath = '${cacheDir.path}/$cacheName';
+    final File archive = File(archivePath);
 
-    // A cache hit skips the network entirely.
-    if (sha256 != null && File(archivePath).existsSync()) {
-      try {
-        await _extractTarGz(File(archivePath), dest);
-        onProgress?.call(InstallProgress(step: step, fraction: 1.0));
-        return;
-      } catch (_) {
-        await File(archivePath).delete().catchError((_) => File(archivePath));
+    // A verified cache hit skips the network entirely. The archive is only
+    // trusted when its digest matches — a stale/corrupt cache is re-downloaded.
+    if (archive.existsSync()) {
+      final String? expected =
+          sha256 ?? (shaUrl != null ? await _sidecarHash(shaUrl) : null);
+      if (expected != null) {
+        try {
+          final String actual = (await Downloader.hashFile(archive)).toString();
+          if (actual == expected.toLowerCase()) {
+            onProgress(0.8, 'cache válido — extraindo…');
+            await _extractTarGz(archive, dest);
+            onProgress(1.0, null);
+            return;
+          }
+          await archive.delete().catchError((_) => archive);
+        } catch (_) {
+          await archive.delete().catchError((_) => archive);
+        }
       }
     }
 
     String? expected = sha256;
     if (expected == null && shaUrl != null) {
-      try {
-        final String sidecar = await _downloader.fetchText(shaUrl);
-        expected = sidecar.trim().split(' ').first;
-      } catch (_) {}
+      expected = await _sidecarHash(shaUrl);
     }
 
     await _downloader.download(
@@ -165,18 +273,26 @@ class RootfsInstaller {
       sha256: expected,
       cancelToken: cancelToken,
       onProgress: (DownloadProgress p) {
-        onProgress?.call(
-          InstallProgress(
-            step: step,
-            fraction: 0.1 + 0.4 * p.fraction,
-            detail: '${p.bytes ~/ (1024 * 1024)} MB',
-          ),
-        );
+        final int totalMb = p.total != null ? p.total! ~/ (1024 * 1024) : 0;
+        final String detail = totalMb > 0
+            ? '${p.bytes ~/ (1024 * 1024)} MB / $totalMb MB'
+            : '${p.bytes ~/ (1024 * 1024)} MB';
+        onProgress(0.75 * p.fraction.clamp(0.0, 1.0), detail);
       },
     );
-    onProgress?.call(InstallProgress(step: step, fraction: 0.6));
-    await _extractTarGz(File(archivePath), dest);
-    onProgress?.call(InstallProgress(step: step, fraction: 1.0));
+    onProgress(0.8, 'extraindo…');
+    await _extractTarGz(archive, dest);
+    onProgress(1.0, null);
+  }
+
+  Future<String?> _sidecarHash(String shaUrl) async {
+    try {
+      final String sidecar = await _downloader.fetchText(shaUrl);
+      final String hash = sidecar.trim().split(' ').first;
+      return hash.length == 64 ? hash : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _extractTarGz(File tarGz, Directory dest) async {
@@ -193,25 +309,28 @@ class RootfsInstaller {
     final File resolv = File('${rootfs.path}/etc/resolv.conf');
     await resolv.parent.create(recursive: true);
     await resolv.writeAsString(
-      'nameserver 8.8.8.8\nnameserver 1.1.1.1\noptions timeout:3 attempts:2\n',
+      'nameserver 1.1.1.1\nnameserver 8.8.8.8\noptions timeout:3 attempts:2\n',
     );
   }
 
   Future<void> _ensureConfigToml() async {
     final File config = File('${rootfs.path}/root/.codex/config.toml');
     await config.parent.create(recursive: true);
-    if (!config.existsSync()) {
-      await config.writeAsString(_defaultConfigToml);
-    }
+    await config.writeAsString(_defaultConfigToml);
+    final Directory ws = Directory('${rootfs.path}/root/workspace');
+    if (!ws.existsSync()) await ws.create(recursive: true);
   }
 
   /// Mirrors the documented D8 decision: under proot the Codex sandbox modes
   /// cannot isolate, so the default is `danger-full-access` + `on-request`,
   /// and the human barrier is the approval sheet.
   static const String _defaultConfigToml = '''
-# Written by OpenCodex Flutter
-approval_policy = "on-request"
+# Gerado pelo OpenCodex. Sandbox nativo não funciona sob proot:
+# o isolamento é o sandbox do Android + aprovações na UI.
 sandbox_mode = "danger-full-access"
+approval_policy = "on-request"
+check_for_update_on_startup = false
+model_reasoning_effort = "medium"
 ''';
 
   Future<void> _chmodExec(File f) async {

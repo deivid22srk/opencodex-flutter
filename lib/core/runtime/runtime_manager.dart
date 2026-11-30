@@ -56,7 +56,15 @@ class ProotTransport implements ProcessTransport {
   @override
   Future<void> start() async {
     if (isRunning) return;
-    final RootfsInstaller installer = await ensureInstalled();
+    // Never silently install from start(): the environment must be set up
+    // through the explicit install flow so the user sees progress and the
+    // foreground service keeps the process alive.
+    final RootfsInstaller installer = _installer;
+    if (!installer.isInstalled) {
+      throw StateError(
+        'Ambiente não instalado — rode a instalação na tela Ambiente',
+      );
+    }
     final File? proot = _prootExecutable();
     if (proot == null) {
       throw StateError('PRoot não encontrado');

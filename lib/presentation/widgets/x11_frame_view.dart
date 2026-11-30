@@ -40,7 +40,6 @@ class _X11FrameViewState extends State<X11FrameView> {
   bool _decoding = false;
   double _scale = 1;
   Offset _origin = Offset.zero;
-  Size _viewSize = Size.zero;
   Offset? _lastPosition;
 
   @override
@@ -68,12 +67,18 @@ class _X11FrameViewState extends State<X11FrameView> {
     _pending = null;
     _decoding = true;
     try {
-      final ui.Image decoded = await ui.decodeImageFromPixels(
+      // Flutter 3.5x exposes only the callback form of decodeImageFromPixels
+      // (the Future-returning overload was removed). Bridge it with a
+      // Completer so the decode stays awaitable and errors stay catchable.
+      final Completer<ui.Image> completer = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
         frame.pixels,
         frame.width,
         frame.height,
         ui.PixelFormat.rgba8888,
+        (ui.Image image) => completer.complete(image),
       );
+      final ui.Image decoded = await completer.future;
       if (!mounted) {
         decoded.dispose();
         return;
@@ -97,7 +102,6 @@ class _X11FrameViewState extends State<X11FrameView> {
   }
 
   void _layout(BoxConstraints constraints) {
-    _viewSize = Size(constraints.maxWidth, constraints.maxHeight);
     final RfbFramebuffer? frame = widget.frame;
     if (frame == null || frame.width <= 0 || frame.height <= 0) {
       _scale = 1;
@@ -198,7 +202,7 @@ class _FramePainter extends CustomPainter {
       frameWidth * scale,
       frameHeight * scale,
     );
-    canvas.drawImageRect(src, dst, current, Paint());
+    canvas.drawImageRect(current, src, dst, Paint());
   }
 
   @override

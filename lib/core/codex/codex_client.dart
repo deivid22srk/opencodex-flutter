@@ -8,9 +8,11 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:logger/logger.dart';
 
+import '../runtime/runtime_manager.dart';
 import 'process_transport.dart';
 import 'wire_types.dart';
 
@@ -231,13 +233,16 @@ class CodexClient {
     }
   }
 
-  Future<String> startTurn(String text, {String? model, String? effort}) async {
+  Future<String> startTurn(
+    String text, {
+    String? model,
+    String? effort,
+    List<String> imagePaths = const <String>[],
+  }) async {
     final String id = threadId ?? (throw StateError('Nenhuma thread ativa'));
     final Map<String, dynamic> params = <String, dynamic>{
       'threadId': id,
-      'input': <Map<String, dynamic>>[
-        <String, dynamic>{'type': 'text', 'text': text},
-      ],
+      'input': buildTurnInput(text, imagePaths: imagePaths),
       if (model != null) 'model': model,
       if (effort != null) 'effort': effort,
     };
@@ -253,16 +258,64 @@ class CodexClient {
     return turnId ?? id;
   }
 
+  /// Builds the `input` array for `turn/start`/`turn/steer`: a `text` item plus
+  /// one `localImage` item per attached image (schema `UserInput`). `localImage`
+  /// takes a guest path (`/root/workspace/...`) the app-server can read; use
+  /// [importImageToWorkspace] first to map a host-picked file into the rootfs.
+  static List<Map<String, dynamic>> buildTurnInput(
+    String text, {
+    List<String> imagePaths = const <String>[],
+  }) => <Map<String, dynamic>>[
+    <String, dynamic>{'type': 'text', 'text': text},
+    for (final String path in imagePaths)
+      if (imagePathIsGuest(path))
+        <String, dynamic>{'type': 'localImage', 'path': path},
+  ];
+
+  /// True for `/root/...` paths that are valid inside the proot guest.
+  static bool imagePathIsGuest(String path) => path.startsWith('/root/');
+
+  /// Copies a host-picked image into `<rootfs>/root/workspace/.oc-attachments/`
+  /// and returns the guest path the app-server should load. Returns null when
+  /// [hostPath] is empty or the runtime rootfs is not installed.
+  Future<String?> importImageToWorkspace(String hostPath) async {
+    if (hostPath.isEmpty) return null;
+    final Directory base = await resolveRuntimeBaseDir();
+    final Directory attachments = Directory(
+      '${base.path}/rootfs/root/workspace/.oc-attachments',
+    );
+    if (!attachments.existsSync()) {
+      await attachments.create(recursive: true);
+    }
+    final String name =
+        'img-${DateTime.now().microsecondsSinceEpoch}'
+        '${_imageExtension(hostPath)}';
+    final File dest = File('${attachments.path}/$name');
+    await File(hostPath).copy(dest.path);
+    return '/root/workspace/.oc-attachments/$name';
+  }
+
+  /// Best-effort image extension (Android pickers often hand over a cache path
+  /// without one), used only to name the copied file — the app-server sniffs
+  /// the real bytes.
+  static String _imageExtension(String path) {
+    final int dot = path.lastIndexOf('.');
+    if (dot < 0 || dot < path.length - 5) return '.img';
+    final String ext = path.substring(dot).toLowerCase();
+    return RegExp(r'^\.[a-z0-9]{1,4}$').hasMatch(ext) ? ext : '.img';
+  }
+
   /// Sends a queued user message while a turn is running (`turn/steer`).
-  Future<void> steer(String text) async {
+  Future<void> steer(
+    String text, {
+    List<String> imagePaths = const <String>[],
+  }) async {
     final String t = threadId ?? (throw StateError('Nenhuma thread ativa'));
     final String turn = turnId ?? (throw StateError('Nenhum turno ativo'));
     await call('turn/steer', <String, dynamic>{
       'threadId': t,
       'expectedTurnId': turn,
-      'input': <Map<String, dynamic>>[
-        <String, dynamic>{'type': 'text', 'text': text},
-      ],
+      'input': buildTurnInput(text, imagePaths: imagePaths),
     });
   }
 

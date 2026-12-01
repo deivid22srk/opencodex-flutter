@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../application/providers.dart';
@@ -44,6 +45,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _opened = false;
   final ScrollController _scroll = ScrollController();
   final TextEditingController _composerCtrl = TextEditingController();
+
+  /// Guest paths of images attached to the next message (`localImage`).
+  final List<String> _pendingImages = <String>[];
 
   @override
   void didChangeDependencies() {
@@ -267,8 +271,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Composer(
               controller: _composerCtrl,
               turnActive: session.turnActive,
+              pendingImages: _pendingImages,
+              onRemoveImage: (String path) =>
+                  setState(() => _pendingImages.remove(path)),
+              onAttachImage: _pickImage,
               onSend: (String text) {
-                ref.read(sessionProvider.notifier).send(text);
+                ref
+                    .read(sessionProvider.notifier)
+                    .send(text, imagePaths: List<String>.of(_pendingImages));
+                if (_pendingImages.isNotEmpty) {
+                  setState(_pendingImages.clear);
+                }
                 _scrollDown();
               },
               onStop: () => ref.read(sessionProvider.notifier).interrupt(),
@@ -313,6 +326,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+  }
+
+  /// Picks an image from the device and copies it into the rootfs workspace so
+  /// the app-server can read it (`localImage` needs a guest path).
+  Future<void> _pickImage() async {
+    final CodexClient? client = ref.read(runtimeProvider.notifier).client;
+    if (client == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ligue o ambiente para anexar imagens')),
+      );
+      return;
+    }
+    try {
+      final List<PlatformFile> files = await FilePicker.pickFiles(
+        type: FileType.image,
+      );
+      if (files.isEmpty || files.single.path == null) return;
+      final String? guestPath = await client.importImageToWorkspace(
+        files.single.path!,
+      );
+      if (guestPath == null || !mounted) return;
+      setState(() => _pendingImages.add(guestPath));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Falha ao anexar imagem: $e')));
+    }
   }
 
   void _showPanel(int tab) {

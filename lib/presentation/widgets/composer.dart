@@ -31,6 +31,8 @@ class Composer extends StatefulWidget {
     this.fileSearch,
     this.trailingChips,
     this.controller,
+    this.pendingImages = const <String>[],
+    this.onRemoveImage,
   });
 
   final ValueChanged<String> onSend;
@@ -42,6 +44,12 @@ class Composer extends StatefulWidget {
   final Future<List<String>> Function(String query)? fileSearch;
   final List<Widget>? trailingChips;
   final TextEditingController? controller;
+
+  /// Attached image paths (guest paths) still waiting to be sent.
+  final List<String> pendingImages;
+
+  /// Removes a pending attachment by path.
+  final ValueChanged<String>? onRemoveImage;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -111,7 +119,7 @@ class _ComposerState extends State<Composer> {
 
   void _submit() {
     final String text = _ctrl.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && widget.pendingImages.isEmpty) return;
     if (text.startsWith('/') && text.contains(' ')) {
       final String command = text.split(' ').first;
       widget.onSlashCommand(command);
@@ -155,6 +163,11 @@ class _ComposerState extends State<Composer> {
             ),
           if (mentionMode)
             _MentionResults(results: _mentionResults, onPick: _insertMention),
+          if (widget.pendingImages.isNotEmpty)
+            _PendingImageStrip(
+              paths: widget.pendingImages,
+              onRemove: widget.onRemoveImage,
+            ),
           if (slashMode) _SlashHint(query: _slashQuery),
           Container(
             decoration: BoxDecoration(
@@ -360,6 +373,47 @@ class _MentionResults extends StatelessWidget {
                 style: OcType.monoChip(brightness: c.brightness, size: 12),
               ),
               onTap: () => onPick(path),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Preview strip for images attached to the message being composed. The
+/// thumbnails show the file name; tapping × removes the attachment.
+class _PendingImageStrip extends StatelessWidget {
+  const _PendingImageStrip({required this.paths, this.onRemove});
+  final List<String> paths;
+  final ValueChanged<String>? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    return Container(
+      margin: const EdgeInsets.only(bottom: OcSpace.sm),
+      padding: const EdgeInsets.all(OcSpace.sm),
+      decoration: BoxDecoration(
+        color: c.surfaceOverlay,
+        borderRadius: BorderRadius.circular(OcRadius.md),
+        border: Border.all(color: c.border),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: <Widget>[
+          for (final String path in paths)
+            Chip(
+              avatar: Icon(Icons.image_rounded, size: 16, color: c.accent),
+              label: Text(
+                path.split('/').last,
+                style: OcType.monoChip(brightness: c.brightness, size: 12),
+                overflow: TextOverflow.ellipsis,
+              ),
+              onDeleted: onRemove == null ? null : () => onRemove!(path),
+              deleteIcon: const Icon(Icons.close_rounded, size: 16),
+              backgroundColor: c.surfaceHigh,
+              side: BorderSide(color: c.border),
             ),
         ],
       ),

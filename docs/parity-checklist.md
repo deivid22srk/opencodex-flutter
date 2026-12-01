@@ -35,7 +35,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | `/review` | ✅ | `review/start` com `target: uncommittedChanges`. |
 | `/mcp` `/env` `/theme` `/help` `/quit` `/clear` | ✅ | Navegação + encerrar runtime + limpar view local. |
 | Menção `@` de arquivos | ✅ | `fuzzyFileSearch` com `roots=["/root/workspace"]`; inserção no composer. |
-| Anexo de imagens | 🟡 | `turn/start` aceita `input` multimodal no protocolo, mas o seletor/picker não está plugado na v0.1.0 (UI pronta: `onAttachImage` no composer). |
+| Anexo de imagens | ✅ | Botão + no composer → `file_picker` → cópia para `/root/workspace/.oc-attachments/` → item `localImage` no `turn/start`/`turn/steer`; chip de prévia no composer e no balão do usuário. |
 
 ## Segurança e aprovações
 

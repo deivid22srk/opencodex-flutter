@@ -23,6 +23,8 @@ class _Lines implements ProcessTransport {
   @override
   bool get isRunning => running;
   @override
+  String? get exitSummary => null;
+  @override
   Future<void> start() async => running = true;
   @override
   Future<void> send(String line) async {}
@@ -113,5 +115,44 @@ void main() {
         await client.dispose();
       },
     );
+  });
+
+  group('buildTurnInput (multimodal turn/start input)', () {
+    test('text only produces a single text item', () {
+      final List<Map<String, dynamic>> input = CodexClient.buildTurnInput(
+        'ola',
+      );
+      expect(input, hasLength(1));
+      expect(input.single['type'], 'text');
+      expect(input.single['text'], 'ola');
+    });
+
+    test('guest image paths become localImage items', () {
+      final List<Map<String, dynamic>> input = CodexClient.buildTurnInput(
+        'veja',
+        imagePaths: <String>['/root/workspace/.oc-attachments/a.png'],
+      );
+      expect(input, hasLength(2));
+      expect(input[1]['type'], 'localImage');
+      expect(input[1]['path'], '/root/workspace/.oc-attachments/a.png');
+    });
+
+    test('host paths are dropped (app-server cannot read them)', () {
+      final List<Map<String, dynamic>> input = CodexClient.buildTurnInput(
+        'x',
+        imagePaths: <String>['/data/user/0/cache/1.jpg', '/tmp/2.png'],
+      );
+      expect(input, hasLength(1));
+    });
+
+    test('only guest paths among a mixed list are kept', () {
+      final List<Map<String, dynamic>> input = CodexClient.buildTurnInput(
+        't',
+        imagePaths: <String>['/root/a.png', '/tmp/b.png', '/root/c.png'],
+      );
+      expect(input, hasLength(3));
+      expect(input[1]['path'], '/root/a.png');
+      expect(input[2]['path'], '/root/c.png');
+    });
   });
 }

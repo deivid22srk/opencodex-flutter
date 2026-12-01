@@ -59,9 +59,44 @@ class _UserBubble extends StatelessWidget {
           borderRadius: BorderRadius.circular(OcRadius.composer),
           border: Border.all(color: c.border),
         ),
-        child: SelectableText(
-          entry.text,
-          style: Theme.of(context).textTheme.bodyLarge,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (entry.images.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.end,
+                  children: <Widget>[
+                    for (final String path in entry.images)
+                      Chip(
+                        avatar: Icon(
+                          Icons.image_rounded,
+                          size: 16,
+                          color: c.accent,
+                        ),
+                        label: Text(
+                          path.split('/').last,
+                          style: OcType.monoChip(
+                            brightness: c.brightness,
+                            size: 11,
+                          ),
+                        ),
+                        backgroundColor: c.surfaceHigh,
+                        side: BorderSide(color: c.border),
+                      ),
+                  ],
+                ),
+              ),
+            if (entry.text.isNotEmpty)
+              SelectableText(
+                entry.text,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+          ],
         ),
       ),
     );

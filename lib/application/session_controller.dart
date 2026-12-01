@@ -35,6 +35,7 @@ class ChatEntry {
     this.exitCode,
     this.durationMs,
     this.changes = const <FileChangeEntry>[],
+    this.images = const <String>[],
     this.streaming = false,
     this.expanded = true,
   });
@@ -54,6 +55,10 @@ class ChatEntry {
   List<FileChangeEntry> changes;
   bool streaming;
   bool expanded;
+
+  /// Guest paths (`/root/workspace/...`) of images attached to this user
+  /// message, rendered as thumbnails in the bubble.
+  List<String> images;
 }
 
 class SessionState {
@@ -166,7 +171,7 @@ String normalizeForMatch(String text) =>
 class SessionController extends Notifier<SessionState> {
   final TurnStateMachine _machine = TurnStateMachine();
   final Uuid _uuid = const Uuid();
-  final List<String> _queue = <String>[];
+  final List<_PendingMessage> _queue = <_PendingMessage>[];
 
   /// Optimistic user entries awaiting the server echo (id → raw body).
   final Map<String, String> _pendingOptimistic = <String, String>{};
@@ -349,17 +354,20 @@ class SessionController extends Notifier<SessionState> {
 
   // ---------- Turn flow ----------
 
-  Future<void> send(String text) async {
-    if (text.trim().isEmpty) return;
+  Future<void> send(
+    String text, {
+    List<String> imagePaths = const <String>[],
+  }) async {
+    if (text.trim().isEmpty && imagePaths.isEmpty) return;
     final CodexClient? client = await _ensureClient();
     if (client == null) return;
 
     if (state.turnActive) {
       // Queue and steer into the active turn (turn/steer), like the original.
-      _queue.add(text);
+      _queue.add(_PendingMessage(text, imagePaths));
       state = state.copyWith(lastError: null);
       try {
-        await client.steer(text);
+        await client.steer(text, imagePaths: imagePaths);
       } catch (_) {
         // steer unsupported: keep queued; will be sent on turn completion
       }
@@ -377,6 +385,7 @@ class SessionController extends Notifier<SessionState> {
       kind: ChatEntryKind.user,
       text: text.trim(),
       threadId: state.activeThreadId,
+      images: imagePaths,
     );
     _pendingOptimistic[optimisticId] = text.trim();
     state = state.copyWith(
@@ -386,7 +395,7 @@ class SessionController extends Notifier<SessionState> {
     );
     _machine.arm(state.activeThreadId);
     try {
-      await client.startTurn(text);
+      await client.startTurn(text, imagePaths: imagePaths);
     } catch (e) {
       // Failed send must not leave an orphan optimistic bubble: the user
       // should be able to retry without seeing a message that was never sent.
@@ -787,7 +796,14 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> _drainQueue() async {
     if (_queue.isEmpty) return;
-    final String next = _queue.removeAt(0);
-    await send(next);
+    final _PendingMessage next = _queue.removeAt(0);
+    await send(next.text, imagePaths: next.imagePaths);
   }
+}
+
+/// A message waiting for the active turn to finish (drained in FIFO order).
+class _PendingMessage {
+  const _PendingMessage(this.text, this.imagePaths);
+  final String text;
+  final List<String> imagePaths;
 }

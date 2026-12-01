@@ -813,6 +813,25 @@ fn add_windows_sandbox_wrapper_setup_env_from_vars(
     }
 }
 
+// OPENCODEX: backend neutro para alvos não-Windows (WindowsMxc não tem
+// executor sem o mxc-sdk); prepare() sempre falha de forma explícita.
+#[cfg(not(windows))]
+struct UnavailableMxc;
+
+#[cfg(not(windows))]
+impl SandboxBackend for UnavailableMxc {
+    fn prepare(
+        &mut self,
+        _exec: &mut SandboxExecRequest,
+        _cwd: &AbsolutePathBuf,
+        _policy_cwd: &AbsolutePathBuf,
+    ) -> Result<(), SandboxTransformError> {
+        Err(SandboxTransformError::WindowsMxcPreparation(
+            "native MXC is only available on Windows".into(),
+        ))
+    }
+}
+
 #[cfg(test)]
 #[path = "manager_tests.rs"]
 mod tests;

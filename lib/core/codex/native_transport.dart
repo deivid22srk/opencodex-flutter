@@ -129,13 +129,13 @@ class NativeTransport implements ProcessTransport {
       final fn = lib
           .lookup<ffi.NativeFunction<_OcxVersionNative>>('ocx_version')
           .asFunction<_OcxVersionNative>();
-      final ffi.Pointer<ffi.Char> ptr = fn();
+      final ffi.Pointer<ffi_pkg.Utf8> ptr = fn();
       if (ptr == ffi.nullptr) return null;
       final String value = ptr.toDartString();
       final free = lib
           .lookup<ffi.NativeFunction<_OcxFreeNative>>('ocx_free')
           .asFunction<_OcxFreeNative>();
-      free(ptr);
+      free(ptr.cast<ffi.Char>());
       return value;
     } catch (_) {
       return null;
@@ -191,7 +191,7 @@ class NativeTransport implements ProcessTransport {
       'log_level': 'info',
       'env': _environment,
     });
-    final ffi_pkg.Pointer<ffi_pkg.Utf8> configPtr =
+    final ffi.Pointer<ffi_pkg.Utf8> configPtr =
         config.toNativeUtf8(allocator: ffi_pkg.malloc);
     try {
       final init = lib
@@ -224,7 +224,7 @@ class NativeTransport implements ProcessTransport {
       throw StateError('Transporte nativo não está em execução');
     }
     final lib = _libOrThrow;
-    final ffi_pkg.Pointer<ffi_pkg.Utf8> ptr =
+    final ffi.Pointer<ffi_pkg.Utf8> ptr =
         line.toNativeUtf8(allocator: ffi_pkg.malloc);
     try {
       final send = lib

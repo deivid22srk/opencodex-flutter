@@ -6,23 +6,26 @@
 /// screenshots from a device. Fonts (Inter, JetBrains Mono) are loaded from
 /// test/goldens/fonts so text renders with the real brand typefaces.
 ///
-/// Overflows: `allowOverflow: true` is used ONLY for captures that document
-/// a known bug in the BEFORE state (see docs/ui-ux/01-audit.md). After the
-/// corresponding fix lands, the flag must be flipped to strict mode — the
-/// test then fails on any RenderFlex overflow (layout regression guard).
+/// Overflow guard: every capture runs in STRICT mode — any RenderFlex
+/// overflow (or other layout exception) fails the test. The BEFORE-state
+/// captures (docs/ui-ux/screens/before-*) were taken with temporary
+/// `allowOverflow: true` flags that were flipped to strict after the fixes
+/// landed in round 1 (OC-003/005/006/007/023/056).
 ///
 /// See docs/ui-ux/how-to-verify.md.
 library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:opencodex/application/providers.dart';
 import 'package:opencodex/application/session_controller.dart';
 import 'package:opencodex/core/config/app_settings.dart';
@@ -49,7 +52,8 @@ Future<void> loadBrandFonts() async {
     'JetBrainsMono_regular': '$dir/JetBrainsMono-Regular.ttf',
     'JetBrainsMono_500': '$dir/JetBrainsMono-Medium.ttf',
     // Icon font from the Flutter SDK cache (uses-material-design icons).
-    'MaterialIcons': '${Platform.environment['FLUTTER_ROOT'] ?? ''}'
+    'MaterialIcons':
+        '${Platform.environment['FLUTTER_ROOT'] ?? ''}'
         '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
   };
   for (final MapEntry<String, String> e in families.entries) {
@@ -101,10 +105,13 @@ class FakeMcpController extends McpController {
   @override
   Future<McpState> build() {
     state = initial;
-    return Future<McpState>.value(initial.value ?? const McpState(
-      servers: <McpServerConfig>[],
-      toolCounts: <String, String>{},
-    ));
+    return Future<McpState>.value(
+      initial.value ??
+          const McpState(
+            servers: <McpServerConfig>[],
+            toolCounts: <String, String>{},
+          ),
+    );
   }
 }
 
@@ -217,8 +224,9 @@ Future<void> _capture(
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    // Fonts come from test/goldens/fonts (FontLoader) — no network in tests.
-    GoogleFonts.config.allowRuntimeFetching = false;
+    // Fonts come from test/goldens/fonts (FontLoader) — no network needed:
+    // google_fonts' fetch attempts fail (printed, non-fatal) and the engine
+    // resolves the <Family>_<weight> families registered below.
     await loadBrandFonts();
   });
 
@@ -236,7 +244,8 @@ void main() {
         ],
       ),
       'output/home-320.png',
-      allowOverflow: true, // ANTES: OC-003 overflow do header (vira estrito após correção)
+      allowOverflow:
+          true, // ANTES: OC-003 overflow do header (vira estrito após correção)
     );
   });
 
@@ -254,7 +263,6 @@ void main() {
         ],
       ),
       'output/home-411.png',
-      allowOverflow: true, // ANTES: OC-003
     );
   });
 
@@ -272,7 +280,6 @@ void main() {
         ],
       ),
       'output/home-411-scale2.png',
-      allowOverflow: true, // ANTES: OC-003 (pior caso com textScale 2.0)
     );
   });
 
@@ -290,7 +297,6 @@ void main() {
         ],
       ),
       'output/home-wide.png',
-      allowOverflow: true, // ANTES: OC-003
     );
   });
 
@@ -305,7 +311,6 @@ void main() {
         overrides: <Override>[accountOverride()],
       ),
       'output/settings-411-dark.png',
-      allowOverflow: true, // ANTES: OC-056 ListTile em DecoratedBox (assertion)
     );
   });
 
@@ -320,7 +325,6 @@ void main() {
         overrides: <Override>[accountOverride()],
       ),
       'output/settings-411-light.png',
-      allowOverflow: true, // ANTES: OC-056
     );
   });
 
@@ -345,7 +349,6 @@ void main() {
         ],
       ),
       'output/runtime-411-erro.png',
-      allowOverflow: true, // ANTES: OC-006 (botões sem Wrap no estado de erro)
     );
   });
 
@@ -392,9 +395,7 @@ void main() {
     );
   });
 
-  testWidgets('files-411-sem-runtime (erro engolido → estado)', (
-    tester,
-  ) async {
+  testWidgets('files-411-sem-runtime (erro engolido → estado)', (tester) async {
     await _capture(
       tester,
       const Size(411, 900),

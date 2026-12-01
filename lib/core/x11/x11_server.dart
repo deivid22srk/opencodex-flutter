@@ -118,7 +118,7 @@ class X11ServerController {
   void _log(String line) {
     if (line.trim().isEmpty) return;
     _logTail = (_logTail + line).length > 1200
-        ? '${(_logTail + line).substring((_logTail + line).length - 1200)}'
+        ? (_logTail + line).substring((_logTail + line).length - 1200)
         : _logTail + line;
     if (!_logs.isClosed) _logs.add(line.trim());
   }
@@ -174,9 +174,9 @@ class X11ServerController {
     // Wait for Xvfb's Unix socket instead of guessing how quickly it starts.
     'i=0; while [ ! -S /tmp/.X11-unix/X${display.replaceFirst(':', '')} ]; do',
     '  if ! kill -0 \$XVFB_PID 2>/dev/null; then '
-        'echo \"ERRO: Xvfb encerrou durante a inicialização\"; exit 1; fi',
+        'echo "ERRO: Xvfb encerrou durante a inicialização"; exit 1; fi',
     '  i=\$((i + 1)); if [ \$i -ge 100 ]; then '
-        'echo \"ERRO: timeout aguardando o socket X11\"; exit 1; fi',
+        'echo "ERRO: timeout aguardando o socket X11"; exit 1; fi',
     '  sleep 0.1',
     'done',
     'x11vnc -forever -nopw -rfbport $rfbPort -display $display -quiet -noxdamage',

@@ -2,7 +2,7 @@
 /// (Diff / Terminal / Files) + approval sheet + slash command dispatch.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
@@ -147,6 +147,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
 
     final bool wide = MediaQuery.sizeOf(context).width >= 1100;
+    final String modelChipLabel =
+        '${ref.watch(settingsProvider.select((AppSettings st) => st.defaultModel))}'
+        ' · '
+        '${ref.watch(settingsProvider.select((AppSettings st) => st.reasoningEffort))}';
 
     return PopScope<Object?>(
       canPop: false,
@@ -188,20 +192,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               icon: const Icon(Icons.ios_share_rounded, size: 20),
               onPressed: _exportConversation,
             ),
-            IconButton(
-              tooltip: s.commandPalette,
-              icon: const Icon(Icons.terminal_rounded, size: 20),
-              onPressed: _showHelp,
-            ),
-            IconButton(
-              tooltip: s.fork,
-              icon: const Icon(Icons.copy_rounded, size: 20),
-              onPressed: () => ref.read(sessionProvider.notifier).forkThread(),
-            ),
-            IconButton(
-              tooltip: s.review,
-              icon: const Icon(Icons.rate_review_outlined, size: 20),
-              onPressed: _showReviewPicker,
+            // Secondary actions live in the overflow menu: six side-by-side
+            // IconButtons clipped the title (and overflowed) on 320dp phones.
+            PopupMenuButton<String>(
+              tooltip: context.s.moreOptions,
+              icon: const Icon(Icons.more_vert_rounded, size: 20),
+              onSelected: (String action) => switch (action) {
+                'help' => _showHelp(),
+                'fork' => ref.read(sessionProvider.notifier).forkThread(),
+                'review' => _showReviewPicker(),
+                _ => null,
+              },
+              itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: 'help',
+                  child: ListTile(
+                    leading: const Icon(Icons.terminal_rounded, size: 20),
+                    title: Text(s.commandPalette),
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'fork',
+                  child: ListTile(
+                    leading: const Icon(Icons.copy_rounded, size: 20),
+                    title: Text(s.fork),
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'review',
+                  child: ListTile(
+                    leading: const Icon(Icons.rate_review_outlined, size: 20),
+                    title: Text(s.review),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -261,10 +285,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  for (final (int, String) tab in const <(int, String)>[
-                    (0, 'Diff'),
-                    (1, 'Terminal'),
-                    (2, 'Arquivos'),
+                  for (final (int, String) tab in <(int, String)>[
+                    (0, s.diff),
+                    (1, s.terminal),
+                    (2, s.files),
                   ])
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -302,11 +326,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 return const <String>[];
               },
               trailingChips: <Widget>[
-                _ModelChip(
-                  label:
-                      '${ref.read(settingsProvider).defaultModel} · ${ref.read(settingsProvider).reasoningEffort}',
-                  onTap: _showModelPicker,
-                ),
+                _ModelChip(label: modelChipLabel, onTap: _showModelPicker),
                 if (session.tokenUsage != null &&
                     session.tokenUsage!.total.totalTokens > 0)
                   Padding(
@@ -413,6 +433,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       isDismissible: false,
       enableDrag: false,
+      // useSafeArea keeps the Approve/Decline buttons above the gesture bar.
+      useSafeArea: true,
       builder: (BuildContext ctx) => ApprovalSheet(
         request: request,
         onDecision: (String decision, {bool forSession = false}) {
@@ -484,8 +506,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await session.startReview(const ReviewTarget.uncommittedChanges());
       case ReviewTargetKind.baseBranch:
         final String? branch = await _askText('Branch base', 'main');
-        if (branch != null)
+        if (branch != null) {
           await session.startReview(ReviewTarget.baseBranch(branch));
+        }
       case ReviewTargetKind.commit:
         final String? sha = await _askText('SHA do commit', '');
         if (sha != null) await session.startReview(ReviewTarget.commit(sha));
@@ -585,34 +608,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: Text(context.s.status),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _StatusRow('Modelo', '${ref.read(settingsProvider).defaultModel}'),
-            _StatusRow('Esforço', ref.read(settingsProvider).reasoningEffort),
-            _StatusRow('Aprovação', ref.read(settingsProvider).approvalPolicy),
-            _StatusRow('Sandbox', ref.read(settingsProvider).sandboxMode),
-            _StatusRow('Thread', session.activeThreadId ?? '—'),
-            _StatusRow(
-              'Runtime',
-              runtime.client?.connected == true ? 'ligado' : 'desligado',
-            ),
-            if (rateLimit != null)
-              _StatusRow('Uso', '${rateLimit.toStringAsFixed(0)}%'),
-            if (session.tokenUsage != null) ...<Widget>[
+        // Scrollable: with large text scale or landscape the ~10 rows exceed
+        // the dialog's max height.
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _StatusRow('Modelo', ref.read(settingsProvider).defaultModel),
+              _StatusRow('Esforço', ref.read(settingsProvider).reasoningEffort),
               _StatusRow(
-                'Tokens (total)',
-                _formatTokens(session.tokenUsage!.total.totalTokens),
+                'Aprovação',
+                ref.read(settingsProvider).approvalPolicy,
               ),
-              if (session.tokenUsage!.modelContextWindow != null)
+              _StatusRow('Sandbox', ref.read(settingsProvider).sandboxMode),
+              _StatusRow('Thread', session.activeThreadId ?? '—'),
+              _StatusRow(
+                'Runtime',
+                runtime.client?.connected == true ? 'ligado' : 'desligado',
+              ),
+              if (rateLimit != null)
+                _StatusRow('Uso', '${rateLimit.toStringAsFixed(0)}%'),
+              if (session.tokenUsage != null) ...<Widget>[
                 _StatusRow(
-                  'Contexto',
-                  '${_formatTokens(session.tokenUsage!.last.totalTokens)} / '
-                      '${_formatTokens(session.tokenUsage!.modelContextWindow!)}',
+                  'Tokens (total)',
+                  _formatTokens(session.tokenUsage!.total.totalTokens),
                 ),
+                if (session.tokenUsage!.modelContextWindow != null)
+                  _StatusRow(
+                    'Contexto',
+                    '${_formatTokens(session.tokenUsage!.last.totalTokens)} / '
+                        '${_formatTokens(session.tokenUsage!.modelContextWindow!)}',
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -707,7 +737,7 @@ class _ContextPanel extends StatefulWidget {
 
 class _ContextPanelState extends State<_ContextPanel>
     with SingleTickerProviderStateMixin {
-  late TabController _tabs = TabController(
+  late final TabController _tabs = TabController(
     length: 3,
     vsync: this,
     initialIndex: widget.initialTab.clamp(0, 2),
@@ -814,7 +844,15 @@ class _ModelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
     return ActionChip(
-      label: Text(label, style: TextStyle(fontSize: 12, color: c.textPrimary)),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 180),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: 12, color: c.textPrimary),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       backgroundColor: c.surfaceHigh,
       side: BorderSide(color: c.border),
       onPressed: onTap,
@@ -868,20 +906,21 @@ class _SettingsAdapter implements AppSettingsLike {
 
   @override
   void apply(String model, String effort) {
-    final AppSettings s = _ref.read(settingsProvider);
-    s
+    // Clone before mutating: assigning the mutated live instance back never
+    // notifies listeners (identical check), so the change did not propagate
+    // to other widgets nor reach the app-level persistence listener.
+    final AppSettings next = _ref.read(settingsProvider).copy()
       ..defaultModel = model
       ..reasoningEffort = effort;
-    _ref.read(settingsProvider.notifier).state = s;
+    _ref.read(settingsProvider.notifier).state = next;
   }
 
   @override
   void applyPolicy(String policy, String sandbox) {
-    final AppSettings s = _ref.read(settingsProvider);
-    s
+    final AppSettings next = _ref.read(settingsProvider).copy()
       ..approvalPolicy = policy
       ..sandboxMode = sandbox;
-    _ref.read(settingsProvider.notifier).state = s;
+    _ref.read(settingsProvider.notifier).state = next;
   }
 }
 

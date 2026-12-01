@@ -43,9 +43,9 @@ class TarExtractor {
     Directory dest, {
     void Function(int writtenBytes)? onProgress,
   }) async {
-    final Stream<List<int>> gunzipped = tarGz
-        .openRead()
-        .transform(gzip.decoder);
+    final Stream<List<int>> gunzipped = tarGz.openRead().transform(
+      gzip.decoder,
+    );
     await extractStream(gunzipped, dest, onProgress: onProgress);
   }
 
@@ -106,13 +106,7 @@ class TarExtractor {
             await reader.skip(size);
             break;
           default:
-            await _writeRegularFile(
-              reader,
-              target,
-              size,
-              mode,
-              posix,
-            );
+            await _writeRegularFile(reader, target, size, mode, posix);
             break;
         }
 
@@ -240,9 +234,7 @@ class TarExtractor {
     try {
       _deleteAny(target);
     } catch (_) {}
-    final RandomAccessFile out = await File(target).open(
-      mode: FileMode.write,
-    );
+    final RandomAccessFile out = await File(target).open(mode: FileMode.write);
     try {
       int remaining = size;
       while (remaining > 0) {
@@ -287,7 +279,7 @@ const int _tarBlockSize = 512;
 /// Pulls 512-byte blocks (and arbitrary ranges) from a push byte stream.
 class _BlockReader {
   _BlockReader(Stream<List<int>> chunks)
-      : _it = StreamIterator<List<int>>(chunks);
+    : _it = StreamIterator<List<int>>(chunks);
 
   final StreamIterator<List<int>> _it;
   final List<int> _buf = <int>[];
@@ -418,16 +410,7 @@ class _NativePosix {
   }
 }
 
-typedef _ChmodNative = ffi.Int32 Function(
-  ffi.Pointer<Utf8>,
-  ffi.Uint32,
-);
+typedef _ChmodNative = ffi.Int32 Function(ffi.Pointer<Utf8>, ffi.Uint32);
 typedef _ChmodDart = int Function(ffi.Pointer<Utf8>, int);
-typedef _LinkNative = ffi.Int32 Function(
-  ffi.Pointer<Utf8>,
-  ffi.Pointer<Utf8>,
-);
-typedef _LinkDart = int Function(
-  ffi.Pointer<Utf8>,
-  ffi.Pointer<Utf8>,
-);
+typedef _LinkNative = ffi.Int32 Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
+typedef _LinkDart = int Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);

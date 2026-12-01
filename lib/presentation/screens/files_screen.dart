@@ -6,7 +6,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -33,6 +33,11 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   String? _openContent;
   bool _loading = true;
 
+  /// Non-null when both the remote search and the local listing failed —
+  /// previously the errors were swallowed and the screen showed the same
+  /// "empty workspace" message as an actually empty workspace.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +45,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final CodexClient? client = ref.read(runtimeProvider.notifier).client;
     if (client != null && client.connected) {
       try {
@@ -71,8 +80,12 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
             .toList();
         _loading = false;
       });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
     }
   }
 
@@ -105,77 +118,132 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     final OcColors c = context.oc;
     final AppStrings s = context.s;
 
-    return Scaffold(
-      backgroundColor: c.background,
-      body: _openFile != null
-          ? Column(
-              children: <Widget>[
-                AppBar(
-                  title: Text(
-                    _openFile!,
-                    style: OcType.monoChip(brightness: c.brightness, size: 13),
-                  ),
-                  leading: IconButton(
-                    tooltip: 'Voltar',
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () => setState(() => _openFile = null),
-                  ),
-                  automaticallyImplyLeading: false,
+    final Widget body;
+    if (_openFile != null) {
+      body = SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            AppBar(
+              title: Text(
+                _openFile!,
+                style: OcType.monoChip(brightness: c.brightness, size: 13),
+              ),
+              leading: IconButton(
+                tooltip: 'Voltar',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => setState(() => _openFile = null),
+              ),
+              automaticallyImplyLeading: false,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(OcSpace.md),
+                child: CodeBlock(
+                  code: _openContent ?? '',
+                  language: _guessLanguage(_openFile!),
+                  brightness: c.brightness,
+                  colors: c,
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(OcSpace.md),
-                    child: CodeBlock(
-                      code: _openContent ?? '',
-                      language: _guessLanguage(_openFile!),
-                      brightness: c.brightness,
-                      colors: c,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : ListView(
-              padding: const EdgeInsets.all(OcSpace.lg),
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Text(
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                OcSpace.lg,
+                OcSpace.lg,
+                OcSpace.lg,
+                OcSpace.sm,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
                       s.files,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'Recarregar',
-                      icon: const Icon(Icons.refresh_rounded),
-                      onPressed: () {
-                        setState(() => _loading = true);
-                        _load();
-                      },
-                    ),
-                  ],
+                  ),
+                  IconButton(
+                    tooltip: s.reload,
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: _load,
+                  ),
+                ],
+              ),
+            ),
+            if (_loading)
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(OcSpace.xl),
+                    child: CircularProgressIndicator(),
+                  ),
                 ),
-                const SizedBox(height: OcSpace.sm),
-                if (_loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(OcSpace.xl),
-                      child: CircularProgressIndicator(),
+              )
+            else if (_error != null)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(OcSpace.lg),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.folder_off_outlined,
+                          size: 28,
+                          color: c.danger,
+                        ),
+                        const SizedBox(height: OcSpace.md),
+                        Text(
+                          s.filesLoadError,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: OcSpace.lg),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: Text(s.retry),
+                          onPressed: _load,
+                        ),
+                      ],
                     ),
-                  )
-                else if (_entries.isEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(OcSpace.xl),
-                      child: Text(
-                        'Workspace vazio',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                  ),
+                ),
+              )
+            else if (_entries.isEmpty)
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(OcSpace.xl),
+                    child: Text(
+                      s.workspaceEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                  )
-                else
-                  for (final String path in _entries)
-                    ListTile(
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                // Builder (not eager children): up to 300 entries used to be
+                // materialised on the first build.
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    OcSpace.lg,
+                    0,
+                    OcSpace.lg,
+                    OcSpace.xxxl,
+                  ),
+                  itemCount: _entries.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final String path = _entries[index];
+                    return ListTile(
                       dense: true,
                       leading: Icon(
                         Icons.description_outlined,
@@ -190,10 +258,16 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         ),
                       ),
                       onTap: () => _open(path),
-                    ),
-              ],
-            ),
-    );
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(backgroundColor: c.background, body: body);
   }
 
   String _guessLanguage(String path) {

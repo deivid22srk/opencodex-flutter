@@ -4,8 +4,10 @@
 /// google_fonts with graceful fallback to platform fonts when offline.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import 'oc_palette.dart';
 
 class OcType {
   OcType._();
@@ -14,15 +16,14 @@ class OcType {
   static const double _monoLineHeight = 1.45;
 
   static TextTheme textTheme(Brightness brightness) {
-    final Color primary = brightness == Brightness.dark
-        ? const Color(0xFFEFE9E3)
-        : const Color(0xFF221F1B);
-    final Color secondary = brightness == Brightness.dark
-        ? const Color(0xFFB4AA9F)
-        : const Color(0xFF6C665D);
-    final Color accent = brightness == Brightness.dark
-        ? const Color(0xFFE07856)
-        : const Color(0xFFC05B36);
+    // Derived from the palette so text colors can never drift away from the
+    // WCAG-verified tokens in oc_palette.dart.
+    final OcColors base = brightness == Brightness.dark
+        ? ocDarkColors
+        : ocLightColors;
+    final Color primary = base.textPrimary;
+    final Color secondary = base.textSecondary;
+    final Color accent = base.accent;
 
     return TextTheme(
       displayLarge: _ui(44, FontWeight.w600, primary, 1.15, -1.0),

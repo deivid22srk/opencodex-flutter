@@ -2,7 +2,7 @@
 /// ThreadTile.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
@@ -33,7 +33,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (icon != null) icon!,
+            ?icon,
             const SizedBox(height: OcSpace.lg),
             Text(
               title,
@@ -147,7 +147,7 @@ class SectionHeader extends StatelessWidget {
                   ?.copyWith(color: c.textTertiary, letterSpacing: 1.1),
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );
@@ -261,7 +261,7 @@ class ThreadTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
           ),

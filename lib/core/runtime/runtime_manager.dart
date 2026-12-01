@@ -2,9 +2,12 @@
 /// `RuntimeManager.kt` using dart:io Process + ProcessTransport.
 ///
 /// Command shape (documented in the original project):
-///   proot --kill-on-exit --link2symlink -0 -r <rootfs>
-///         -b /dev -b /proc -b /sys -w /root/workspace
-///         /usr/bin/env -i <env entries> /usr/local/bin/codex app-server --listen stdio://
+/// ```
+/// proot --kill-on-exit --link2symlink -0 -r <rootfs>
+///       -b /dev -b /proc -b /sys -w /root/workspace
+///       /usr/bin/env -i <env entries> /usr/local/bin/codex app-server
+///       --listen stdio://
+/// ```
 library;
 
 import 'dart:async';

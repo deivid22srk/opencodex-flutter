@@ -222,9 +222,7 @@ class SessionController extends Notifier<SessionState> {
 
   /// Active workspace (guest path) new threads start in. Defaults to the
   /// app-server root; a project can switch it to a subdirectory (CLI `-C`).
-  String _workspace = CodexClient.workspaceRoot;
-  String get workspace => _workspace;
-  set workspace(String path) => _workspace = path;
+  String workspace = CodexClient.workspaceRoot;
 
   @override
   SessionState build() {
@@ -466,7 +464,7 @@ class SessionController extends Notifier<SessionState> {
     if (client == null) return null;
     try {
       final String path = await client.createProjectDir(name);
-      _workspace = path;
+      workspace = path;
       return path;
     } catch (e) {
       state = state.copyWith(lastError: 'fs/createDirectory falhou: $e');
@@ -476,7 +474,7 @@ class SessionController extends Notifier<SessionState> {
 
   /// Switches the active workspace; the next new thread starts there.
   void selectWorkspace(String path) {
-    _workspace = path;
+    workspace = path;
   }
 
   // ---------- Turn flow ----------
@@ -502,7 +500,7 @@ class SessionController extends Notifier<SessionState> {
     }
 
     if (state.activeThreadId == null) {
-      await newThread(_workspace);
+      await newThread(workspace);
     }
     // BUG-002: optimistic id uses the `u-` prefix so the server echo can be
     // reconciled against it by body + thread instead of creating a 2nd bubble.

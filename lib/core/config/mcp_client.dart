@@ -100,7 +100,7 @@ class McpClient {
               'jsonrpc': '2.0',
               'id': id,
               'method': method,
-              if (params != null) 'params': params,
+              'params': ?params,
             },
           );
       final Map<String, dynamic> body = response.data ?? <String, dynamic>{};

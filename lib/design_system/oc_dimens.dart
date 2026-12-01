@@ -1,8 +1,7 @@
 /// Spacing, radius, elevation and motion tokens.
 library;
 
-import 'package:flutter/animation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OcSpace {
   OcSpace._();

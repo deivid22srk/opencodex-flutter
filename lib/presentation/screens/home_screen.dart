@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -94,117 +94,221 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       backgroundColor: c.background,
-      body: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: MediaQuery.sizeOf(context).width > 1000
-              ? OcSpace.xxl
-              : OcSpace.lg,
-        ),
-        child: CustomScrollView(
-          slivers: <Widget>[
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const SizedBox(height: OcSpace.xl),
-                  Row(
-                    children: <Widget>[
-                      const AppLogo(size: 44),
-                      const SizedBox(width: OcSpace.md),
-                      Text(
-                        s.appName,
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Workspace / projeto',
-                        icon: const Icon(Icons.workspaces_outline, size: 22),
-                        onPressed: () => _showWorkspaces(context, ref),
-                      ),
-                      IconButton(
-                        tooltip: context.s.featurePanelTitle,
-                        icon: const Icon(Icons.tune_rounded, size: 22),
-                        onPressed: () =>
-                            showFeaturePanel(context, initialTab: 0),
-                      ),
-                      IconButton(
-                        tooltip: context.s.archivedThreads,
-                        icon: const Icon(Icons.archive_outlined, size: 22),
-                        onPressed: () => _showArchived(context, ref),
-                      ),
-                      FilledButton.icon(
-                        icon: const Icon(Icons.add_rounded, size: 20),
-                        label: Text(s.newThread),
-                        onPressed: () => _newThread(context, ref),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: OcSpace.lg),
-                  TextField(
-                    onChanged: _onQueryChanged,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: s.search,
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
+      // SafeArea: on the wide shell (no AppBar) the header must not render
+      // under the status bar; inside the compact shell's AppBar it is a no-op.
+      body: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.sizeOf(context).width > 1000
+                ? OcSpace.xxl
+                : OcSpace.lg,
+          ),
+          child: CustomScrollView(
+            slivers: <Widget>[
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const SizedBox(height: OcSpace.xl),
+                    // Header: the title is Expanded (ellipsis) and, at
+                    // compact widths, the secondary actions collapse into an
+                    // overflow menu so the title keeps real width (the golden
+                    // harness checks 320dp and 411dp strictly).
+                    LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) {
+                        final bool compact = box.maxWidth < 460;
+                        final List<Widget> actions = compact
+                            ? <Widget>[
+                                IconButton(
+                                  tooltip: context.s.workspaceTooltip,
+                                  icon: const Icon(
+                                    Icons.workspaces_outline,
+                                    size: 22,
+                                  ),
+                                  onPressed: () =>
+                                      _showWorkspaces(context, ref),
+                                ),
+                                PopupMenuButton<String>(
+                                  tooltip: context.s.moreOptions,
+                                  icon: const Icon(
+                                    Icons.more_vert_rounded,
+                                    size: 22,
+                                  ),
+                                  onSelected: (String action) =>
+                                      switch (action) {
+                                        'panel' => showFeaturePanel(
+                                          context,
+                                          initialTab: 0,
+                                        ),
+                                        'archive' => _showArchived(
+                                          context,
+                                          ref,
+                                        ),
+                                        _ => null,
+                                      },
+                                  itemBuilder: (BuildContext ctx) =>
+                                      <PopupMenuEntry<String>>[
+                                        PopupMenuItem<String>(
+                                          value: 'panel',
+                                          child: ListTile(
+                                            leading: const Icon(
+                                              Icons.tune_rounded,
+                                              size: 20,
+                                            ),
+                                            title: Text(
+                                              context.s.featurePanelTitle,
+                                            ),
+                                          ),
+                                        ),
+                                        PopupMenuItem<String>(
+                                          value: 'archive',
+                                          child: ListTile(
+                                            leading: const Icon(
+                                              Icons.archive_outlined,
+                                              size: 20,
+                                            ),
+                                            title: Text(
+                                              context.s.archivedThreads,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                ),
+                                IconButton(
+                                  tooltip: s.newThread,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: c.accent,
+                                    foregroundColor: c.onAccent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        OcRadius.md,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.add_rounded, size: 22),
+                                  onPressed: () => _newThread(context, ref),
+                                ),
+                              ]
+                            : <Widget>[
+                                IconButton(
+                                  tooltip: context.s.workspaceTooltip,
+                                  icon: const Icon(
+                                    Icons.workspaces_outline,
+                                    size: 22,
+                                  ),
+                                  onPressed: () =>
+                                      _showWorkspaces(context, ref),
+                                ),
+                                IconButton(
+                                  tooltip: context.s.featurePanelTitle,
+                                  icon: const Icon(
+                                    Icons.tune_rounded,
+                                    size: 22,
+                                  ),
+                                  onPressed: () =>
+                                      showFeaturePanel(context, initialTab: 0),
+                                ),
+                                IconButton(
+                                  tooltip: context.s.archivedThreads,
+                                  icon: const Icon(
+                                    Icons.archive_outlined,
+                                    size: 22,
+                                  ),
+                                  onPressed: () => _showArchived(context, ref),
+                                ),
+                                FilledButton.icon(
+                                  icon: const Icon(Icons.add_rounded, size: 20),
+                                  label: Text(s.newThread),
+                                  onPressed: () => _newThread(context, ref),
+                                ),
+                              ];
+                        return Row(
+                          children: <Widget>[
+                            const AppLogo(size: 44),
+                            const SizedBox(width: OcSpace.md),
+                            Expanded(
+                              child: Text(
+                                s.appName,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            ...actions,
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: OcSpace.lg),
+                    TextField(
+                      onChanged: _onQueryChanged,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        hintText: s.search,
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: OcSpace.md),
-                ],
+                    const SizedBox(height: OcSpace.md),
+                  ],
+                ),
               ),
-            ),
-            SliverToBoxAdapter(child: SectionHeader(title: s.recentThreads)),
-            if (session.lastError != null)
-              SliverToBoxAdapter(
-                child: _ErrorBanner(
-                  message: session.lastError!,
-                  onRetry: () {
-                    ref.read(sessionProvider.notifier).loadThreads();
+              SliverToBoxAdapter(child: SectionHeader(title: s.recentThreads)),
+              if (session.lastError != null)
+                SliverToBoxAdapter(
+                  child: _ErrorBanner(
+                    message: session.lastError!,
+                    onRetry: () {
+                      ref.read(sessionProvider.notifier).loadThreads();
+                    },
+                  ),
+                ),
+              if (threads.isEmpty && !session.busy && !_searching)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: const AppLogo(size: 64, showBackground: false),
+                    title: s.emptyThreadsTitle,
+                    body: session.lastError != null
+                        ? 'Não foi possível listar as conversas. O ambiente precisa estar ligado — veja Ambiente no menu.'
+                        : (_query.trim().isNotEmpty
+                              ? 'Nenhuma conversa encontrada para “${_query.trim()}”.'
+                              : s.emptyThreadsBody),
+                    action: FilledButton.icon(
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(s.newThread),
+                      onPressed: () => _newThread(context, ref),
+                    ),
+                  ),
+                )
+              else if (threads.isEmpty && session.busy)
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 320, child: SkeletonThreadList()),
+                )
+              else
+                SliverList.builder(
+                  itemCount: threads.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final ThreadSummary t = threads[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: ThreadTile(
+                        title: t.title,
+                        subtitle: _relative(t.updatedAt),
+                        onTap: () => context.go('/chat/${t.id}'),
+                        onLongPress: () => _threadActions(context, ref, t),
+                      ),
+                    );
                   },
                 ),
-              ),
-            if (threads.isEmpty && !session.busy && !_searching)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  icon: const AppLogo(size: 64, showBackground: false),
-                  title: s.emptyThreadsTitle,
-                  body: session.lastError != null
-                      ? 'Não foi possível listar as conversas. O ambiente precisa estar ligado — veja Ambiente no menu.'
-                      : (_query.trim().isNotEmpty
-                            ? 'Nenhuma conversa encontrada para “${_query.trim()}”.'
-                            : s.emptyThreadsBody),
-                  action: FilledButton.icon(
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(s.newThread),
-                    onPressed: () => _newThread(context, ref),
-                  ),
-                ),
-              )
-            else if (threads.isEmpty && session.busy)
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 320, child: SkeletonThreadList()),
-              )
-            else
-              SliverList.builder(
-                itemCount: threads.length,
-                itemBuilder: (BuildContext context, int index) {
-                  final ThreadSummary t = threads[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: ThreadTile(
-                      title: t.title,
-                      subtitle: _relative(t.updatedAt),
-                      onTap: () => context.go('/chat/${t.id}'),
-                      onLongPress: () => _threadActions(context, ref, t),
-                    ),
-                  );
-                },
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: OcSpace.xxxl)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: OcSpace.xxxl)),
+            ],
+          ),
         ),
       ),
     );
@@ -418,6 +522,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 onTap: () async {
                   Navigator.of(ctx).pop();
+                  final bool? confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (BuildContext dlgCtx) => AlertDialog(
+                      title: Text(context.s.deleteThreadTitle),
+                      content: Text(context.s.deleteThreadBody),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: () => Navigator.of(dlgCtx).pop(false),
+                          child: Text(context.s.cancel),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: context.oc.danger,
+                            foregroundColor: context.oc.onAccent,
+                          ),
+                          onPressed: () => Navigator.of(dlgCtx).pop(true),
+                          child: Text(context.s.delete),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true) return;
                   await ref.read(sessionProvider.notifier).deleteThread(t.id);
                 },
               ),

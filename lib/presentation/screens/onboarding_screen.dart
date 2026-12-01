@@ -4,9 +4,8 @@
 library;
 
 import 'dart:async';
-import 'dart:ui' show FontFeature;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -388,7 +387,7 @@ class _LoginPageState extends ConsumerState<_LoginPage> {
                   ? Icons.check_circle_rounded
                   : Icons.person_outline_rounded,
               size: 64,
-              color: loggedIn ? Colors.green.shade400 : widget.colors.accent,
+              color: loggedIn ? widget.colors.success : widget.colors.accent,
             ),
             const SizedBox(height: OcSpace.lg),
             Text(
@@ -575,7 +574,7 @@ class _PulsingDotState extends State<_PulsingDot>
         height: 10,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.amber.shade400,
+          color: context.oc.warning,
         ),
       ),
     );

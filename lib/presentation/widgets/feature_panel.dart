@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,6 +16,7 @@ import '../../core/codex/wire_types.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../l10n/app_strings.dart';
+import '../../router.dart';
 import '../../design_system/theme.dart';
 
 /// Opens the Codex feature panel from anywhere.
@@ -316,8 +317,9 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
     if (_models == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_models!.isEmpty)
+    if (_models!.isEmpty) {
       return const _Empty('Nenhum modelo anunciado pelo app-server.');
+    }
 
     return ListView.separated(
       padding: const EdgeInsets.all(OcSpace.lg),
@@ -519,53 +521,67 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: OcSpace.sm),
-        for (final String a in _approvals)
-          RadioListTile<String>(
-            value: a,
-            groupValue: _approval,
-            dense: true,
-            title: Text(a),
-            subtitle: Text(
-              a == 'on-request'
-                  ? 'Perguntar antes de comandos e alterações'
-                  : 'Nunca perguntar (risco)',
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: c.textSecondary),
-            ),
-            onChanged: _saving
-                ? null
-                : (String? v) {
-                    if (v != null) _save('approval_policy', v);
-                  },
+        RadioGroup<String>(
+          groupValue: _approval,
+          onChanged: (String? v) {
+            if (_saving) return;
+            if (v != null) _save('approval_policy', v);
+          },
+          child: Column(
+            children: <Widget>[
+              for (final String a in _approvals)
+                RadioListTile<String>(
+                  value: a,
+                  dense: true,
+                  title: Text(a),
+                  subtitle: Text(
+                    a == 'on-request'
+                        ? 'Perguntar antes de comandos e alterações'
+                        : 'Nunca perguntar (risco)',
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: c.textSecondary),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: OcSpace.lg),
         Text(
           'Sandbox (sandbox_mode)',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: OcSpace.sm),
-        for (final String m in _sandboxes)
-          RadioListTile<String>(
-            value: m,
-            groupValue: _sandbox,
-            dense: true,
-            title: Text(m),
-            subtitle: Text(
-              m == 'danger-full-access'
-                  ? 'Acesso total (recomendado sob proot — a UI aprova tudo)'
-                  : 'Sem isolamento real no Android',
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: c.textSecondary),
-            ),
-            secondary: m != 'danger-full-access'
-                ? Icon(Icons.warning_amber_rounded, size: 18, color: c.warning)
-                : null,
-            onChanged: _saving
-                ? null
-                : (String? v) {
-                    if (v != null) _save('sandbox_mode', v);
-                  },
+        RadioGroup<String>(
+          groupValue: _sandbox,
+          onChanged: (String? v) {
+            if (_saving) return;
+            if (v != null) _save('sandbox_mode', v);
+          },
+          child: Column(
+            children: <Widget>[
+              for (final String m in _sandboxes)
+                RadioListTile<String>(
+                  value: m,
+                  dense: true,
+                  title: Text(m),
+                  subtitle: Text(
+                    m == 'danger-full-access'
+                        ? 'Acesso total (recomendado sob proot — a UI aprova tudo)'
+                        : 'Sem isolamento real no Android',
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: c.textSecondary),
+                  ),
+                  secondary: m != 'danger-full-access'
+                      ? Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: c.warning,
+                        )
+                      : null,
+                ),
+            ],
           ),
+        ),
         if (_riskWarning != null) ...<Widget>[
           const SizedBox(height: OcSpace.md),
           Container(
@@ -636,7 +652,9 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
   Future<void> _open(ThreadSummary t) async {
     Navigator.of(context).pop();
     await ref.read(sessionProvider.notifier).openThread(t.id);
-    if (context.mounted) context.go('/chat/${t.id}');
+    // State.mounted guards State.context (the unrelated context.mounted
+    // check tripped use_build_context_synchronously).
+    if (mounted) context.go('${Routes.chatThread}/${t.id}');
   }
 
   Future<void> _rename(ThreadSummary t) async {
@@ -739,8 +757,9 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
   @override
   Widget build(BuildContext context) {
     if (_error != null) return _PanelError(message: _error!, onRetry: _load);
-    if (_threads == null)
+    if (_threads == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     if (_threads!.isEmpty) {
       return const _Empty('Nenhuma conversa ainda no app-server.');
     }
@@ -764,16 +783,27 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
                   ),
             onTap: () => _open(t),
             trailing: PopupMenuButton<String>(
-              itemBuilder: (BuildContext ctx) => const <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(value: 'rename', child: Text('Renomear')),
-                PopupMenuItem<String>(value: 'fork', child: Text('Bifurcar')),
-                PopupMenuItem<String>(
+              itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
+                const PopupMenuItem<String>(
+                  value: 'rename',
+                  child: Text('Renomear'),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'fork',
+                  child: Text('Bifurcar'),
+                ),
+                const PopupMenuItem<String>(
                   value: 'archive',
                   child: Text('Arquivar'),
                 ),
                 PopupMenuItem<String>(
                   value: 'delete',
-                  child: Text('Apagar', style: TextStyle(color: Colors.red)),
+                  child: Text(
+                    'Apagar',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
               ],
               onSelected: (String action) => switch (action) {
@@ -975,8 +1005,9 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
     final OcColors c = context.oc;
     final AppStrings s = context.s;
     if (_error != null) return _PanelError(message: _error!, onRetry: _load);
-    if (_config == null)
+    if (_config == null) {
       return const Center(child: CircularProgressIndicator());
+    }
 
     final String model =
         (_config!['model'] as String?) ?? 'padrão do config.toml';

@@ -2,7 +2,7 @@
 /// per-hunk accept/reject hooks, parsing via the shared unified_diff module.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/openai_compat/unified_diff.dart';
 import '../../design_system/oc_dimens.dart';

@@ -1,7 +1,7 @@
 /// App routes (go_router).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'presentation/screens/chat_screen.dart';
@@ -41,10 +41,7 @@ GoRouter buildRouter({bool onboarded = true}) {
 /// Route table shared by [buildRouter] and the UI screenshot harness
 /// (test/goldens), which builds a router with a custom initialLocation.
 List<RouteBase> buildAppRoutes() => <RouteBase>[
-  GoRoute(
-    path: Routes.onboarding,
-    builder: (_, _) => const OnboardingScreen(),
-  ),
+  GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingScreen()),
   ShellRoute(
     builder: (BuildContext context, GoRouterState state, Widget child) =>
         AppShell(child: child),
@@ -55,25 +52,16 @@ List<RouteBase> buildAppRoutes() => <RouteBase>[
         builder: (BuildContext context, GoRouterState state) =>
             ChatScreen(threadId: state.pathParameters['threadId']),
       ),
-      GoRoute(
-        path: Routes.runtime,
-        builder: (_, _) => const RuntimeScreen(),
-      ),
+      GoRoute(path: Routes.runtime, builder: (_, _) => const RuntimeScreen()),
       GoRoute(path: Routes.files, builder: (_, _) => const FilesScreen()),
       GoRoute(path: Routes.mcp, builder: (_, _) => const McpScreen()),
       GoRoute(path: Routes.x11, builder: (_, _) => const X11Screen()),
-      GoRoute(
-        path: Routes.settings,
-        builder: (_, _) => const SettingsScreen(),
-      ),
+      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: Routes.customize,
         builder: (_, _) => const CustomizeScreen(),
       ),
-      GoRoute(
-        path: Routes.features,
-        builder: (_, _) => const FeaturesScreen(),
-      ),
+      GoRoute(path: Routes.features, builder: (_, _) => const FeaturesScreen()),
     ],
   ),
 ];

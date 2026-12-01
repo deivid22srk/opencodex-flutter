@@ -126,7 +126,9 @@ class X11Controller extends AsyncNotifier<X11State> {
     _subscribed = true;
     _logSub = server.logs.listen((String line) {
       final List<String> logs = <String>[..._current.serverLogs, line];
-      while (logs.length > 200) logs.removeAt(0);
+      while (logs.length > 200) {
+        logs.removeAt(0);
+      }
       _update(_current.copyWith(serverLogs: logs));
     });
     _serverStateSub = server.states.listen((X11ServerState state) {

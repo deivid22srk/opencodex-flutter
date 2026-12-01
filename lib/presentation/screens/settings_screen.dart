@@ -5,7 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -117,57 +117,95 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.palette_outlined,
                   colors: c,
                   children: <Widget>[
-                    SegmentedButton<OcThemeMode>(
-                      segments: <ButtonSegment<OcThemeMode>>[
-                        ButtonSegment<OcThemeMode>(
-                          value: OcThemeMode.dark,
-                          icon: const Icon(Icons.dark_mode_outlined, size: 16),
-                          label: Text(s.dark),
-                        ),
-                        ButtonSegment<OcThemeMode>(
-                          value: OcThemeMode.light,
-                          icon: const Icon(Icons.light_mode_outlined, size: 16),
-                          label: Text(s.light),
-                        ),
-                        ButtonSegment<OcThemeMode>(
-                          value: OcThemeMode.amoled,
-                          icon: const Icon(Icons.contrast, size: 16),
-                          label: Text(s.amoled),
-                        ),
-                        ButtonSegment<OcThemeMode>(
-                          value: OcThemeMode.system,
-                          icon: const Icon(
-                            Icons.settings_suggest_outlined,
-                            size: 16,
+                    LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) {
+                        final bool dense = box.maxWidth < 420;
+                        return SegmentedButton<OcThemeMode>(
+                          // Dense mode (≤ 420dp): labels only, otherwise the
+                          // four segments break their labels across lines.
+                          showSelectedIcon: false,
+                          segments: <ButtonSegment<OcThemeMode>>[
+                            ButtonSegment<OcThemeMode>(
+                              value: OcThemeMode.dark,
+                              icon: dense
+                                  ? null
+                                  : const Icon(
+                                      Icons.dark_mode_outlined,
+                                      size: 16,
+                                    ),
+                              label: Text(s.dark),
+                            ),
+                            ButtonSegment<OcThemeMode>(
+                              value: OcThemeMode.light,
+                              icon: dense
+                                  ? null
+                                  : const Icon(
+                                      Icons.light_mode_outlined,
+                                      size: 16,
+                                    ),
+                              label: Text(s.light),
+                            ),
+                            ButtonSegment<OcThemeMode>(
+                              value: OcThemeMode.amoled,
+                              icon: dense
+                                  ? null
+                                  : const Icon(Icons.contrast, size: 16),
+                              label: Text(s.amoled),
+                            ),
+                            ButtonSegment<OcThemeMode>(
+                              value: OcThemeMode.system,
+                              icon: dense
+                                  ? null
+                                  : const Icon(
+                                      Icons.settings_suggest_outlined,
+                                      size: 16,
+                                    ),
+                              label: Text(s.system),
+                            ),
+                          ],
+                          selected: <OcThemeMode>{settings.themeMode},
+                          onSelectionChanged: (Set<OcThemeMode> sel) => _update(
+                            (AppSettings st) => st.themeMode = sel.first,
                           ),
-                          label: Text(s.system),
-                        ),
-                      ],
-                      selected: <OcThemeMode>{settings.themeMode},
-                      onSelectionChanged: (Set<OcThemeMode> sel) =>
-                          _update((AppSettings st) => st.themeMode = sel.first),
+                        );
+                      },
                     ),
                     const SizedBox(height: OcSpace.md),
                     Wrap(
-                      spacing: 10,
+                      spacing: OcSpace.xs,
                       children: <Widget>[
                         for (final (String, Color) accent in ocAccentChoices)
-                          GestureDetector(
-                            onTap: () => _update(
-                              (AppSettings st) => st.accentKey = accent.$1,
-                            ),
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: accent.$2,
-                                shape: BoxShape.circle,
-                                border: settings.accentKey == accent.$1
-                                    ? Border.all(
-                                        color: c.textPrimary,
-                                        width: 2.5,
-                                      )
-                                    : Border.all(color: c.border, width: 1),
+                          Semantics(
+                            label: accent.$1,
+                            selected: settings.accentKey == accent.$1,
+                            button: true,
+                            child: Tooltip(
+                              message: accent.$1,
+                              child: InkWell(
+                                onTap: () => _update(
+                                  (AppSettings st) => st.accentKey = accent.$1,
+                                ),
+                                customBorder: const CircleBorder(),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  padding: const EdgeInsets.all(6),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: accent.$2,
+                                      shape: BoxShape.circle,
+                                      border: settings.accentKey == accent.$1
+                                          ? Border.all(
+                                              color: c.textPrimary,
+                                              width: 2.5,
+                                            )
+                                          : Border.all(
+                                              color: c.border,
+                                              width: 1,
+                                            ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -494,11 +532,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _update(void Function(AppSettings) mutate) {
-    final AppSettings settings = ref.read(settingsProvider);
-    mutate(settings);
-    ref.read(settingsProvider.notifier).state = settings;
-    SettingsStore(ref.read(prefsProvider)).save(settings);
-    setState(() {});
+    // Clone before mutating: the settings provider only notifies listeners
+    // when the instance identity changes (updateShouldNotify uses identical),
+    // so mutating in place and reassigning the same object silently broke
+    // theme/accent/language propagation (they only applied after a restart)
+    // and skipped the app-level persistence listener.
+    final AppSettings next = ref.read(settingsProvider).copy();
+    mutate(next);
+    ref.read(settingsProvider.notifier).state = next;
   }
 
   Future<void> _editText(
@@ -614,48 +655,54 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: OcSpace.md),
-      child: Container(
-        padding: const EdgeInsets.all(OcSpace.md),
-        decoration: BoxDecoration(
-          color: colors.surface,
+      // Material (not a bare DecoratedBox/Container) so the ListTiles inside
+      // paint their background and ink splashes on this surface instead of
+      // triggering the "ink splashes may be invisible" assertion.
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(OcRadius.lg),
-          border: Border.all(color: colors.border),
+          side: BorderSide(color: colors.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                OcSpace.sm,
-                OcSpace.xs,
-                OcSpace.sm,
-                OcSpace.sm,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: colors.accentContainer,
-                      borderRadius: BorderRadius.circular(OcRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(OcSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  OcSpace.sm,
+                  OcSpace.xs,
+                  OcSpace.sm,
+                  OcSpace.sm,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colors.accentContainer,
+                        borderRadius: BorderRadius.circular(OcRadius.sm),
+                      ),
+                      child: Icon(icon, size: 18, color: colors.accent),
                     ),
-                    child: Icon(icon, size: 18, color: colors.accent),
-                  ),
-                  const SizedBox(width: OcSpace.md),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    const SizedBox(width: OcSpace.md),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Divider(height: 1, color: colors.border),
-            const SizedBox(height: OcSpace.xs),
-            ...children,
-          ],
+              Divider(height: 1, color: colors.border),
+              const SizedBox(height: OcSpace.xs),
+              ...children,
+            ],
+          ),
         ),
       ),
     );

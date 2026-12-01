@@ -3,7 +3,7 @@
 /// the Claude-style rounded floating card.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../design_system/oc_dimens.dart';
@@ -107,7 +107,7 @@ class _ComposerState extends State<Composer> {
     final RegExpMatch? m = RegExp(r'@([^\s@]*)$').firstMatch(text);
     if (m != null) {
       _ctrl.value = TextEditingValue(
-        text: text.substring(0, m.start) + '@$path ',
+        text: '${text.substring(0, m.start)}@$path ',
         selection: TextSelection.collapsed(offset: m.start + path.length + 2),
       );
     }
@@ -230,8 +230,17 @@ class _ComposerState extends State<Composer> {
                             icon: const Icon(Icons.add_rounded, size: 22),
                             tooltip: 'Anexar imagem',
                           ),
-                        ...?widget.trailingChips,
-                        const Spacer(),
+                        // Flexible + Wrap: chips (model name, tokens) must
+                        // shrink/wrap instead of pushing the send button out
+                        // of the 320dp viewport.
+                        Flexible(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: <Widget>[...?widget.trailingChips],
+                          ),
+                        ),
+                        const SizedBox(width: OcSpace.sm),
                         _SendButton(
                           active: widget.turnActive,
                           colors: c,
@@ -282,19 +291,24 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: active ? colors.surfaceHigh : colors.accent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 46,
-          height: 46,
-          child: Icon(
-            active ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-            color: active ? colors.textPrimary : colors.onAccent,
-            size: 22,
+    return Semantics(
+      // The send/stop button is icon-only: expose a label to TalkBack.
+      button: true,
+      label: active ? context.s.stop : context.s.send,
+      child: Material(
+        color: active ? colors.surfaceHigh : colors.accent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(
+              active ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+              color: active ? colors.textPrimary : colors.onAccent,
+              size: 22,
+            ),
           ),
         ),
       ),

@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
@@ -14,6 +14,7 @@ import '../../core/runtime/runtime_manager.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
 
 class CustomizeScreen extends ConsumerStatefulWidget {
   const CustomizeScreen({super.key});
@@ -101,8 +102,9 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen>
         _error = repository.diagnostic;
       });
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'Não foi possível carregar Customize: $error');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -160,10 +162,11 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen>
             .showSnackBar(SnackBar(content: Text('${plugin.title} instalado')));
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = 'Não foi possível instalar ${plugin.title}: $error',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -172,6 +175,30 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen>
   Future<void> _uninstall(CustomizePlugin plugin) async {
     final CustomizeRepository? repository = _repository;
     if (repository == null) return;
+    // Destructive action: confirm before removing (a single tap used to
+    // uninstall silently).
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(ctx.s.uninstallConfirmTitle),
+        content: Text(ctx.s.uninstallConfirmBody(plugin.title)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(ctx.s.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: ctx.oc.danger,
+              foregroundColor: ctx.oc.onAccent,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(ctx.s.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     setState(() => _busy = true);
     try {
       await repository.uninstall(plugin);
@@ -180,10 +207,11 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen>
       }
       if (mounted) setState(() => _error = repository.diagnostic);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = 'Não foi possível remover ${plugin.title}: $error',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -510,11 +538,7 @@ class _PluginCard extends StatelessWidget {
               ),
             ),
             if (plugin.installed)
-              const Icon(
-                Icons.check_circle_rounded,
-                size: 18,
-                color: Colors.green,
-              ),
+              Icon(Icons.check_circle_rounded, size: 18, color: colors.success),
           ],
         ),
         if (plugin.description?.isNotEmpty == true) ...<Widget>[

@@ -141,8 +141,9 @@ class TurnStateMachine {
     String? threadId,
     String? turnId,
   ) {
-    if (!_accepts(threadId, turnId) || delta.isEmpty)
+    if (!_accepts(threadId, turnId) || delta.isEmpty) {
       return const <TurnEffect>[];
+    }
     final String? current = _state.streamingItemId;
     _state = _state.copyWith(seenItems: <String>{..._state.seenItems, itemId});
     if (current == itemId) {
@@ -246,10 +247,12 @@ class TurnStateMachine {
   bool _accepts(String? threadId, String? turnId) {
     if (threadId != null &&
         _state.threadId != null &&
-        threadId != _state.threadId)
+        threadId != _state.threadId) {
       return false;
-    if (turnId != null && _state.turnId != null && turnId != _state.turnId)
+    }
+    if (turnId != null && _state.turnId != null && turnId != _state.turnId) {
       return false;
+    }
     return true;
   }
 

@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,8 +14,10 @@ Future<void> main() async {
   final AppSettings settings = await SettingsStore(prefs).load();
 
   // Android: platform → Dart bridge for the notification permission dialog.
-  const MethodChannel _channel = MethodChannel('opencodex/runtime_service');
-  _channel.setMethodCallHandler((MethodCall call) async {
+  const MethodChannel runtimeChannel = MethodChannel(
+    'opencodex/runtime_service',
+  );
+  runtimeChannel.setMethodCallHandler((MethodCall call) async {
     if (call.method == 'notificationPermissionResult') {
       RuntimeForegroundService.handlePermissionResult(call.arguments);
     }

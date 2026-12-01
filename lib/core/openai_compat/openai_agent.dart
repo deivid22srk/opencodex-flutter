@@ -194,8 +194,9 @@ class OpenAiCompatClient {
           if (fr != null) finishReason = fr;
           if (delta != null) {
             final String? rc = delta['reasoning_content'] as String?;
-            if (rc != null && rc.isNotEmpty)
+            if (rc != null && rc.isNotEmpty) {
               yield CompatReasoningDeltaEvent(rc);
+            }
             final String? c = delta['content'] as String?;
             if (c != null && c.isNotEmpty) {
               contentBuf.write(c);
@@ -391,8 +392,9 @@ class HostToolRegistry {
   }
 
   String _quickDiff(String before, String after, String path, bool created) {
-    if (created)
+    if (created) {
       return '+++ $path (novo arquivo)\n${after.split('\n').take(20).map((String l) => '+ $l').join('\n')}';
+    }
     final List<String> b = before.split('\n');
     final List<String> a = after.split('\n');
     final StringBuffer out = StringBuffer('--- $path\n+++ $path\n');

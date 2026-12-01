@@ -226,9 +226,13 @@ void main() {
 
     final Directory dest = Directory('${tmp.path}/rootfs');
     int last = 0;
-    await TarExtractor.extractTarGz(archive, dest, onProgress: (int w) {
-      last = w;
-    });
+    await TarExtractor.extractTarGz(
+      archive,
+      dest,
+      onProgress: (int w) {
+        last = w;
+      },
+    );
     expect(last, 1024);
   });
 
@@ -255,10 +259,7 @@ void main() {
         .writeAsString('{"token":"keep"}');
     await TarExtractor.extractTarGz(archive, dest);
 
-    expect(
-      File('${dest.path}/root/.codex/auth.json').existsSync(),
-      isTrue,
-    );
+    expect(File('${dest.path}/root/.codex/auth.json').existsSync(), isTrue);
     expect(FileStat.statSync('${dest.path}/usr/bin/env').mode & 511, 493);
   });
 }

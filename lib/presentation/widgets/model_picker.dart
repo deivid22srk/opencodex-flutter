@@ -2,7 +2,7 @@
 /// `model/list` and `config/*` (with honest fallbacks).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/codex/codex_client.dart';
 import '../../design_system/oc_dimens.dart';
@@ -76,6 +76,7 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
     }
     try {
       final List<Map<String, dynamic>> raw = await widget.client!.listModels();
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _models = raw.map<ModelOption>((Map<String, dynamic> m) {
@@ -91,9 +92,10 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
         }).toList();
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'model/list: $e';
+        _error = e.toString();
       });
     }
   }
@@ -115,10 +117,28 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_error != null)
-            Text(
-              _error!,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.danger),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  context.s.modelLoadError,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.danger),
+                ),
+                const SizedBox(height: OcSpace.sm),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(context.s.retry),
+                  onPressed: () {
+                    setState(() {
+                      _error = null;
+                      _loading = true;
+                    });
+                    _load();
+                  },
+                ),
+              ],
             )
           else
             Flexible(
@@ -261,35 +281,46 @@ class _ApprovalsSandboxSheetState extends State<ApprovalsSandboxSheet> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: OcSpace.sm),
-          for (final (String, String, String) p in _policies)
-            RadioListTile<String>(
-              value: p.$1,
-              groupValue: _policy,
-              title: Text(p.$2),
-              subtitle: Text(
-                p.$3,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              onChanged: (String? v) => setState(() => _policy = v ?? _policy),
+          RadioGroup<String>(
+            groupValue: _policy,
+            onChanged: (String? v) => setState(() => _policy = v ?? _policy),
+            child: Column(
+              children: <Widget>[
+                for (final (String, String, String) p in _policies)
+                  RadioListTile<String>(
+                    value: p.$1,
+                    title: Text(p.$2),
+                    subtitle: Text(
+                      p.$3,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
             ),
+          ),
           const SizedBox(height: OcSpace.md),
           Text(
             context.s.sandboxMode,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: OcSpace.sm),
-          for (final (String, String, String) s in _sandboxes)
-            RadioListTile<String>(
-              value: s.$1,
-              groupValue: _sandbox,
-              title: Text(s.$2),
-              subtitle: Text(
-                s.$3,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              onChanged: (String? v) =>
-                  setState(() => _sandbox = v ?? _sandbox),
+          RadioGroup<String>(
+            groupValue: _sandbox,
+            onChanged: (String? v) => setState(() => _sandbox = v ?? _sandbox),
+            child: Column(
+              children: <Widget>[
+                for (final (String, String, String) s in _sandboxes)
+                  RadioListTile<String>(
+                    value: s.$1,
+                    title: Text(s.$2),
+                    subtitle: Text(
+                      s.$3,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
             ),
+          ),
           const SizedBox(height: OcSpace.lg),
           FilledButton(
             onPressed: () => widget.onSave(_policy, _sandbox),

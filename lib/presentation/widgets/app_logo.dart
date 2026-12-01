@@ -2,7 +2,7 @@
 /// Original artwork — nothing copied from any product.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/theme.dart';
 
@@ -102,7 +102,7 @@ class DotGridBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: <Widget>[
         CustomPaint(painter: _DotGridPainter(color, spacing)),
-        if (child != null) child!,
+        ?child,
       ],
     );
   }

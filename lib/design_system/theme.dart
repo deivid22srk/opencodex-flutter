@@ -1,7 +1,7 @@
 /// Material 3 theme builders for the OpenCodex design system.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'oc_dimens.dart';
 import 'oc_palette.dart';

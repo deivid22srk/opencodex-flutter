@@ -7,7 +7,7 @@
 /// All values are hand-picked tokens (no assets are copied from any product).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic color slots used across the app. Registered as a ThemeExtension
 /// so widgets can access it via `context.oc`.
@@ -96,7 +96,34 @@ class OcColors extends ThemeExtension<OcColors> {
   @override
   OcColors lerp(covariant ThemeExtension<OcColors>? other, double t) {
     if (other is! OcColors) return this;
-    return t < 0.5 ? this : other;
+    // Real per-slot interpolation so theme transitions fade instead of snap
+    // at t == 0.5.
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return OcColors(
+      background: l(background, other.background),
+      surface: l(surface, other.surface),
+      surfaceHigh: l(surfaceHigh, other.surfaceHigh),
+      surfaceOverlay: l(surfaceOverlay, other.surfaceOverlay),
+      border: l(border, other.border),
+      borderStrong: l(borderStrong, other.borderStrong),
+      textPrimary: l(textPrimary, other.textPrimary),
+      textSecondary: l(textSecondary, other.textSecondary),
+      textTertiary: l(textTertiary, other.textTertiary),
+      accent: l(accent, other.accent),
+      accentHover: l(accentHover, other.accentHover),
+      onAccent: l(onAccent, other.onAccent),
+      accentContainer: l(accentContainer, other.accentContainer),
+      onAccentContainer: l(onAccentContainer, other.onAccentContainer),
+      success: l(success, other.success),
+      danger: l(danger, other.danger),
+      warning: l(warning, other.warning),
+      info: l(info, other.info),
+      codeBackground: l(codeBackground, other.codeBackground),
+      diffAdd: l(diffAdd, other.diffAdd),
+      diffRemove: l(diffRemove, other.diffRemove),
+      userBubble: l(userBubble, other.userBubble),
+      dotGrid: l(dotGrid, other.dotGrid),
+    );
   }
 }
 
@@ -115,6 +142,10 @@ const List<(String, Color)> ocAccentChoices = [
 ];
 
 /// Warm charcoal (default dark theme).
+///
+/// Text colors meet WCAG AA (≥ 4.5:1) on every surface they are used on:
+/// background / surface / surfaceHigh / surfaceOverlay (see docs/ui-ux/
+/// design-system.md for the measured ratios).
 const OcColors ocDarkColors = OcColors(
   background: Color(0xFF171412),
   surface: Color(0xFF1E1B18),
@@ -124,7 +155,7 @@ const OcColors ocDarkColors = OcColors(
   borderStrong: Color(0xFF3C352E),
   textPrimary: Color(0xFFEFE9E3),
   textSecondary: Color(0xFFB4AA9F),
-  textTertiary: Color(0xFF8A8078),
+  textTertiary: Color(0xFF978D84),
   accent: ocEmber,
   accentHover: Color(0xFFEC8D6E),
   onAccent: Color(0xFF1C110B),
@@ -142,6 +173,9 @@ const OcColors ocDarkColors = OcColors(
 );
 
 /// Warm paper (light theme).
+///
+/// The accent was deepened (`#C05B36` → `#AD4C2C`) and the tertiary text
+/// darkened so both pass WCAG AA on background, surface and surfaceHigh.
 const OcColors ocLightColors = OcColors(
   background: Color(0xFFF7F4EF),
   surface: Color(0xFFFEFCFA),
@@ -151,15 +185,15 @@ const OcColors ocLightColors = OcColors(
   borderStrong: Color(0xFFCFC8BC),
   textPrimary: Color(0xFF221F1B),
   textSecondary: Color(0xFF6C665D),
-  textTertiary: Color(0xFF9B948A),
-  accent: Color(0xFFC05B36),
-  accentHover: Color(0xFFAA4E2C),
+  textTertiary: Color(0xFF6B635A),
+  accent: Color(0xFFAD4C2C),
+  accentHover: Color(0xFF933F22),
   onAccent: Color(0xFFFFF6F2),
   accentContainer: Color(0xFFF7DDD1),
   onAccentContainer: Color(0xFF5C2A17),
-  success: Color(0xFF3F8A46),
+  success: Color(0xFF2E7636),
   danger: Color(0xFFC0392F),
-  warning: Color(0xFFA87720),
+  warning: Color(0xFF8A6119),
   info: Color(0xFF2F6DA8),
   codeBackground: Color(0xFFF2EFE9),
   diffAdd: Color(0xFFCFE8CF),
@@ -178,7 +212,7 @@ const OcColors ocAmoledColors = OcColors(
   borderStrong: Color(0xFF2E2A26),
   textPrimary: Color(0xFFEFE9E3),
   textSecondary: Color(0xFFB0A69B),
-  textTertiary: Color(0xFF847B72),
+  textTertiary: Color(0xFF8A8078),
   accent: ocEmber,
   accentHover: Color(0xFFEC8D6E),
   onAccent: Color(0xFF1C110B),

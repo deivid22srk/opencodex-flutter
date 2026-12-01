@@ -128,6 +128,29 @@ class AppSettings {
     'compat_base_url': compatBaseUrl,
     'compat_model': compatModel,
   };
+
+  /// Deep copy including the secure values (which are intentionally excluded
+  /// from [toJson]). Always mutate a [copy], never the live instance: the
+  /// settings provider only notifies listeners when the instance identity
+  /// changes (`updateShouldNotify` uses `identical`).
+  AppSettings copy() => AppSettings(
+    themeMode: themeMode,
+    accentKey: accentKey,
+    language: language,
+    defaultModel: defaultModel,
+    reasoningEffort: reasoningEffort,
+    approvalPolicy: approvalPolicy,
+    sandboxMode: sandboxMode,
+    notifyOnTurnComplete: notifyOnTurnComplete,
+    webSearchEnabled: webSearchEnabled,
+    externalProviders: List<ProviderConfig>.of(externalProviders),
+    onboarded: onboarded,
+    compatBaseUrl: compatBaseUrl,
+    compatModel: compatModel,
+    compatApiKey: compatApiKey,
+    externalProviderKey: externalProviderKey,
+    githubToken: githubToken,
+  );
 }
 
 /// Loads/saves [AppSettings] plus the secure values.

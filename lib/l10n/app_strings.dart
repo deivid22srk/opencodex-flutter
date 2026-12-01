@@ -3,7 +3,7 @@
 /// flutter_localizations + intl.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppStrings {
   const AppStrings._(this._m);
@@ -88,6 +88,30 @@ class AppStrings {
   String get runtime => get('runtime');
   String get mcp => get('mcp');
   String get settings => get('settings');
+
+  // UI/UX overhaul additions (round 1)
+  String get moreOptions => get('moreOptions');
+  String get workspaceTooltip => get('workspaceTooltip');
+  String get deleteThreadTitle => get('deleteThreadTitle');
+  String get deleteThreadBody => get('deleteThreadBody');
+  String get remove => get('remove');
+  String get uninstallConfirmTitle => get('uninstallConfirmTitle');
+  String uninstallConfirmBody(String name) =>
+      (get('uninstallConfirmBody')).replaceAll('%s', name);
+  String get mcpIntro => get('mcpIntro');
+  String get mcpLoadError => get('mcpLoadError');
+  String get noMcpServers => get('noMcpServers');
+  String get mcpAddHint => get('mcpAddHint');
+  String get removeServer => get('removeServer');
+  String removeServerBody(String name) =>
+      (get('removeServerBody')).replaceAll('%s', name);
+  String get probe => get('probe');
+  String get runtimeNotInstalled => get('runtimeNotInstalled');
+  String get reinstall => get('reinstall');
+  String get reload => get('reload');
+  String get filesLoadError => get('filesLoadError');
+  String get workspaceEmpty => get('workspaceEmpty');
+  String get modelLoadError => get('modelLoadError');
   String get theme => get('theme');
   String get accentColor => get('accentColor');
   String get dark => get('dark');
@@ -238,6 +262,32 @@ class AppStrings {
     'runtime': 'Ambiente',
     'mcp': 'Servidores MCP',
     'settings': 'Configurações',
+    'moreOptions': 'Mais opções',
+    'workspaceTooltip': 'Workspace / projeto',
+    'deleteThreadTitle': 'Excluir conversa?',
+    'deleteThreadBody':
+        'A conversa será removida do app-server. Essa ação não pode ser '
+        'desfeita.',
+    'remove': 'Remover',
+    'uninstallConfirmTitle': 'Remover plugin?',
+    'uninstallConfirmBody': 'Remover %s deste ambiente?',
+    'mcpIntro':
+        'Servidores MCP via HTTP (streamable). Stdio não é suportado dentro '
+        'do app — use um túnel HTTP ou rode no provedor.',
+    'mcpLoadError': 'Não foi possível carregar os servidores MCP.',
+    'noMcpServers': 'Nenhum servidor MCP configurado',
+    'mcpAddHint': 'Preencha nome e URL para salvar.',
+    'removeServer': 'Remover servidor',
+    'removeServerBody':
+        'Remover %s? As ferramentas dele deixam de ficar '
+        'disponíveis.',
+    'probe': 'Verificar',
+    'runtimeNotInstalled': 'Não instalado',
+    'reinstall': 'Reinstalar',
+    'reload': 'Recarregar',
+    'filesLoadError': 'Não foi possível listar o workspace.',
+    'workspaceEmpty': 'Workspace vazio',
+    'modelLoadError': 'Não foi possível carregar os modelos. Tente novamente.',
     'theme': 'Tema',
     'accentColor': 'Cor de destaque',
     'dark': 'Escuro',
@@ -396,6 +446,30 @@ class AppStrings {
     'runtime': 'Runtime',
     'mcp': 'MCP servers',
     'settings': 'Settings',
+    'moreOptions': 'More options',
+    'workspaceTooltip': 'Workspace / project',
+    'deleteThreadTitle': 'Delete thread?',
+    'deleteThreadBody':
+        'The thread will be removed from the app-server. This cannot be '
+        'undone.',
+    'remove': 'Remove',
+    'uninstallConfirmTitle': 'Remove plugin?',
+    'uninstallConfirmBody': 'Remove %s from this environment?',
+    'mcpIntro':
+        'MCP servers over HTTP (streamable). Stdio is not supported inside '
+        'the app — use an HTTP tunnel or run it at the provider.',
+    'mcpLoadError': 'Could not load MCP servers.',
+    'noMcpServers': 'No MCP servers configured',
+    'mcpAddHint': 'Fill in name and URL to save.',
+    'removeServer': 'Remove server',
+    'removeServerBody': 'Remove %s? Its tools will no longer be available.',
+    'probe': 'Probe',
+    'runtimeNotInstalled': 'Not installed',
+    'reinstall': 'Reinstall',
+    'reload': 'Reload',
+    'filesLoadError': 'Could not list the workspace.',
+    'workspaceEmpty': 'Empty workspace',
+    'modelLoadError': 'Could not load models. Try again.',
     'theme': 'Theme',
     'accentColor': 'Accent color',
     'dark': 'Dark',

@@ -445,7 +445,7 @@ class CustomizeRepository {
           .firstMatch(line);
       if (match != null) {
         final String value = match.group(1)?.trim() ?? '';
-        return value.replaceAll('\"', '').replaceAll("'", '');
+        return value.replaceAll('"', '').replaceAll("'", '');
       }
     }
     return null;

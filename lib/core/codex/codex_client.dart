@@ -247,8 +247,8 @@ class CodexClient {
     final Map<String, dynamic> params = <String, dynamic>{
       'threadId': id,
       'input': buildTurnInput(text, imagePaths: imagePaths),
-      if (model != null) 'model': model,
-      if (effort != null) 'effort': effort,
+      'model': ?model,
+      'effort': ?effort,
     };
     final Object? result = await call('turn/start', params);
     // 0.172 answers with the in-progress turn before emitting turn/started;
@@ -433,7 +433,7 @@ class CodexClient {
   Future<List<ExperimentalFeature>> listFeatures({String? threadId}) async {
     final Object? result = await call(
       'experimentalFeature/list',
-      <String, dynamic>{if (threadId != null) 'threadId': threadId},
+      <String, dynamic>{'threadId': ?threadId},
     );
     return extractFeatures(result as Map<String, dynamic>);
   }
@@ -558,8 +558,9 @@ class CodexClient {
       return entries
           .map<String>((dynamic e) {
             if (e is String) return e;
-            if (e is Map<String, dynamic>)
+            if (e is Map<String, dynamic>) {
               return (e['path'] ?? e['name'] ?? '') as String;
+            }
             return '';
           })
           .where((String s) => s.isNotEmpty)
@@ -705,10 +706,7 @@ Este arquivo orienta o agente sobre como trabalhar neste workspace.
 
   Future<void> notify(String method, [Map<String, dynamic>? params]) async {
     await _send(
-      jsonEncode(<String, dynamic>{
-        'method': method,
-        if (params != null) 'params': params,
-      }),
+      jsonEncode(<String, dynamic>{'method': method, 'params': ?params}),
     );
   }
 
@@ -909,8 +907,9 @@ Este arquivo orienta o agente sobre como trabalhar neste workspace.
         final String status = (turn['status'] as String?) ?? 'completed';
         final Map<String, dynamic>? error =
             turn['error'] as Map<String, dynamic>?;
-        if ((id == null || turnId == null || id == turnId) && id != null)
+        if ((id == null || turnId == null || id == turnId) && id != null) {
           turnId = null;
+        }
         _events.add(
           TurnCompletedEvent(
             status,

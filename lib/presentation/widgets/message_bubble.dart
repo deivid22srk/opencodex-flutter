@@ -2,7 +2,7 @@
 /// the timeline entries of the agent.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../../application/session_controller.dart';

@@ -16,6 +16,7 @@ class FakeTransport implements ProcessTransport {
   bool started = false;
 
   /// Last exit summary pushed by tests (see [exit]).
+  @override
   String? exitSummary;
 
   @override

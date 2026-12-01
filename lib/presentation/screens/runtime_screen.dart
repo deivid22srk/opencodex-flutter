@@ -2,7 +2,7 @@
 /// install, power on/off, packages (versions) and logs.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
@@ -25,26 +25,29 @@ class RuntimeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: c.background,
-      body: ListView(
-        padding: const EdgeInsets.all(OcSpace.lg),
-        children: <Widget>[
-          Text(s.runtime, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: OcSpace.sm),
-          Text(
-            'Ambiente Debian arm64 em proot com o binário oficial do Codex '
-            '(${OcRuntimeConfig.codexVersion}). Isolamento: rootfs próprio; '
-            'as barreiras humanas são as aprovações na UI.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: OcSpace.lg),
-          _StatusCard(runtime: runtime, colors: c),
-          const SizedBox(height: OcSpace.lg),
-          _PackagesCard(colors: c),
-          const SizedBox(height: OcSpace.lg),
-          _LogsCard(runtime: runtime, colors: c),
-          const SizedBox(height: OcSpace.xxxl),
-        ],
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.all(OcSpace.lg),
+          children: <Widget>[
+            Text(s.runtime, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: OcSpace.sm),
+            Text(
+              'Ambiente Debian arm64 em proot com o binário oficial do Codex '
+              '(${OcRuntimeConfig.codexVersion}). Isolamento: rootfs próprio; '
+              'as barreiras humanas são as aprovações na UI.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: OcSpace.lg),
+            _StatusCard(runtime: runtime, colors: c),
+            const SizedBox(height: OcSpace.lg),
+            _PackagesCard(colors: c),
+            const SizedBox(height: OcSpace.lg),
+            _LogsCard(runtime: runtime, colors: c),
+            const SizedBox(height: OcSpace.xxxl),
+          ],
+        ),
       ),
     );
   }
@@ -102,63 +105,73 @@ class _StatusCard extends ConsumerWidget {
                       : installing
                       ? '${s.installing} ${(inst.fraction * 100).toStringAsFixed(0)}%'
                       : notInstalled
-                      ? 'Não instalado'
+                      ? s.runtimeNotInstalled
                       : errored
                       ? err.message
                       : s.runtimeReady,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              if (running)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.power_settings_new_rounded, size: 18),
-                  label: Text(s.stopRuntime),
-                  onPressed: () => ref.read(runtimeProvider.notifier).stop(),
-                )
-              else if (!installing) ...<Widget>[
-                FilledButton.icon(
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text(notInstalled ? s.installRuntime : s.startRuntime),
-                  onPressed: () async {
-                    final RuntimeController controller = ref.read(
-                      runtimeProvider.notifier,
-                    );
-                    if (notInstalled) {
-                      await controller.install();
-                    }
-                    try {
-                      await controller.start();
-                    } catch (e) {
-                      // state updated by controller
-                    }
-                  },
-                ),
+            ],
+          ),
+          // Action buttons live on their own Wrap: side-by-side with the
+          // status text they overflowed 320dp exactly on the error state.
+          if (running || (!installing)) ...<Widget>[
+            const SizedBox(height: OcSpace.md),
+            Wrap(
+              spacing: OcSpace.sm,
+              runSpacing: OcSpace.sm,
+              children: <Widget>[
+                if (running)
+                  OutlinedButton.icon(
+                    icon: const Icon(
+                      Icons.power_settings_new_rounded,
+                      size: 18,
+                    ),
+                    label: Text(s.stopRuntime),
+                    onPressed: () => ref.read(runtimeProvider.notifier).stop(),
+                  ),
+                if (!installing)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: Text(
+                      notInstalled ? s.installRuntime : s.startRuntime,
+                    ),
+                    onPressed: () async {
+                      final RuntimeController controller = ref.read(
+                        runtimeProvider.notifier,
+                      );
+                      if (notInstalled) {
+                        await controller.install();
+                      }
+                      try {
+                        await controller.start();
+                      } catch (e) {
+                        // state updated by controller
+                      }
+                    },
+                  ),
                 // After a failure (e.g. the runtime exited right after the
                 // spawn), offer an explicit heal path: reinstall fills any
                 // gap left by a broken/aborted install without re-downloading
                 // cached pieces.
-                if (errored) ...<Widget>[
-                  const SizedBox(width: OcSpace.sm),
+                if (errored)
                   OutlinedButton.icon(
-                    icon: const Icon(
-                      Icons.build_circle_outlined,
-                      size: 18,
-                    ),
-                    label: const Text('Reinstalar'),
+                    icon: const Icon(Icons.build_circle_outlined, size: 18),
+                    label: Text(context.s.reinstall),
                     onPressed: () =>
                         ref.read(runtimeProvider.notifier).install(),
                   ),
-                ],
               ],
-            ],
-          ),
+            ),
+          ],
           if (installing) ...<Widget>[
             const SizedBox(height: OcSpace.md),
             LinearProgressIndicator(
               value: inst.fraction,
               backgroundColor: colors.surfaceOverlay,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: OcSpace.xs),
             Text(inst.stepLabel, style: Theme.of(context).textTheme.labelSmall),
           ],
         ],
@@ -239,7 +252,15 @@ class _PackageRow extends StatelessWidget {
               style: OcType.monoChip(brightness: colors.brightness, size: 12.5),
             ),
           ),
-          Text(version, style: Theme.of(context).textTheme.bodySmall),
+          Expanded(
+            child: Text(
+              version,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );

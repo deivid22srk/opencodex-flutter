@@ -2,14 +2,17 @@
 /// GitHub, Notificações, Avançado (logs/exports), Sobre.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
 import '../../core/config/app_settings.dart';
+import '../../core/config/config_export.dart';
 import '../../core/runtime/rootfs_installer.dart';
 import '../../core/runtime/runtime_manager.dart';
 import '../../design_system/oc_dimens.dart';
@@ -352,6 +355,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
 
+                // ---------------- Avançado ----------------
+                _Section(
+                  title: s.advanced,
+                  icon: Icons.tune_rounded,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: s.exportConfig,
+                      icon: Icons.file_download_outlined,
+                      subtitle: 'Exporta model_providers + modelo/políticas',
+                      onTap: _exportConfig,
+                    ),
+                    SettingsTile(
+                      title: s.importConfig,
+                      icon: Icons.file_upload_outlined,
+                      subtitle: 'Aplica um .toml exportado (sem segredos)',
+                      onTap: _importConfig,
+                    ),
+                  ],
+                ),
+
                 // ---------------- Sobre ----------------
                 _Section(
                   title: 'Sobre',
@@ -388,6 +412,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.s.importCodexDone)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Import falhou: $e')));
+    }
+  }
+
+  Future<void> _exportConfig() async {
+    final AppSettings settings = ref.read(settingsProvider);
+    final String toml = AppSettingsToml.export(settings);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(context.s.exportConfig),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            toml,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: toml));
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Copiar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(context.s.close),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _importConfig() async {
+    try {
+      final List<PlatformFile> files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: <String>['toml', 'txt'],
+        withData: true,
+      );
+      if (files.isEmpty) return;
+      final PlatformFile file = files.single;
+      final String? content = file.bytes != null
+          ? utf8.decode(file.bytes!, allowMalformed: true)
+          : (file.path != null ? await File(file.path!).readAsString() : null);
+      if (content == null) return;
+      final ConfigImport imported = AppSettingsToml.parse(content);
+      if (imported.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nada para importar no arquivo')),
+        );
+        return;
+      }
+      _update((AppSettings st) => imported.applyTo(st));
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Configuração importada')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

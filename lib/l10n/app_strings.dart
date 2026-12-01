@@ -30,6 +30,8 @@ class AppStrings {
   String get unarchive => get('unarchive');
   String get archivedThreads => get('archivedThreads');
   String get noArchivedThreads => get('noArchivedThreads');
+  String get exportConfig => get('exportConfig');
+  String get importConfig => get('importConfig');
   String get save => get('save');
   String get close => get('close');
   String get retry => get('retry');
@@ -182,6 +184,8 @@ class AppStrings {
     'unarchive': 'Desarquivar',
     'archivedThreads': 'Conversas arquivadas',
     'noArchivedThreads': 'Nenhuma conversa arquivada.',
+    'exportConfig': 'Exportar configuração (TOML)',
+    'importConfig': 'Importar configuração (TOML)',
     'save': 'Salvar',
     'close': 'Fechar',
     'retry': 'Tentar novamente',
@@ -335,6 +339,8 @@ class AppStrings {
     'unarchive': 'Unarchive',
     'archivedThreads': 'Archived threads',
     'noArchivedThreads': 'No archived threads.',
+    'exportConfig': 'Export config (TOML)',
+    'importConfig': 'Import config (TOML)',
     'save': 'Save',
     'close': 'Close',
     'retry': 'Retry',

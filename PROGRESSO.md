@@ -72,6 +72,20 @@ Objetivo: fechar duas lacunas de paridade documentadas na matriz (`docs/parity-c
 - `newThread` agora envia `model`/`approvalPolicy`/`sandbox` ao `thread/start`.
 - Testes: `ConfigSync` (mapeia tudo, ignora vazio/não-string, config vazia).
 
+**Build**: run do commit 67ee69c — Analyze ✅ / Test ✅.
+
+### Ciclo 4 — 2026-12-01 (import/export de config)
+
+**Import/export (era 🟡)**
+- `lib/core/config/config_export.dart`: `AppSettingsToml.export` gera um
+  `config.toml`-shaped (model, effort, approval, sandbox, web_search,
+  `[model_providers.*]`) **sem segredos**; `parse` lê de volta (comentários,
+  chaves desconhecidas e campos ausentes tolerados); `ConfigImport.applyTo`
+  mescla só o que veio.
+- Settings → Avançado: exportar (copiar TOML) e importar (.toml via seletor).
+- Testes: `test/config_export_test.dart` (round-trip, sem segredos, merge,
+  comentários, vazio).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

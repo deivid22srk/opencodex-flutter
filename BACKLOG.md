@@ -10,8 +10,6 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
   qualquer item novo.
 
 ## P1 — paridade com o Codex CLI
-- [ ] **Import/export de config** — exportar/importar o JSON de settings
-  (SharedPreferences) por arquivo, além de edição direta do TOML.
 - [ ] **Perfis múltiplos** (`profiles` do config.toml) com troca rápida.
 - [ ] **MCP stdio dentro do rootfs** — hoje só HTTP; expor `mcp add/list/remove`
   via CLI dentro do proot para servidores stdio.
@@ -46,3 +44,4 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] Anexo de imagem no prompt (Ciclo 2).
 - [x] `config/read` sincronizado ao abrir + modelo/aprovação/sandbox no
   `thread/start` (Ciclo 3).
+- [x] Import/export de config em TOML, sem segredos (Ciclo 4).

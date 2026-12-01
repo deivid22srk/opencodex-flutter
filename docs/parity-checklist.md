@@ -64,7 +64,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Recurso | Status | Como é feito |
 |---|---|---|
 | Tela de configurações (~ config.toml) | ✅ | Modelo, esforço, aprovação, sandbox, notificações, idioma, tema, acento, provedor externo, GitHub. `config/read` é puxado ao abrir a Home e sincroniza modelo/esforço/aprovação/sandbox; `thread/start` já recebe esses valores. |
-| Import/export de config | 🟡 | Settings persistidos em JSON (SharedPreferences); export/import de arquivo na v0.2. |
+| Import/export de config | ✅ | Avançado → Exportar (TOML editável/copiável) e Importar (.toml): `AppSettingsToml` renderiza/parseia model/model_reasoning_effort/approval_policy/sandbox_mode/web_search/model_providers sem segredos. |
 | AGENTS.md | ✅ | `/init` gera; conteúdo injetado pelo app-server como instruções do projeto. |
 | Provedores e modelos | ✅ | `model/list` nativo + provedor externo OpenAI-compat (`base_url`/`model`/chave via env `OPENCODEX_PROVIDER_KEY`, igual ao original). |
 | Autenticação | ✅ | `account/login/start` (apiKey / chatgptDeviceCode com fallback browser), `account/read`, `account/logout`; chave em secure storage. |

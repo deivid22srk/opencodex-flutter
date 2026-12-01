@@ -150,11 +150,10 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null)
-      return _PanelError(
-        message: _error!,
-        onRetry: _load,
-      ); // raw wire detail intentionally kept for threads (dev panel)
+    if (_error != null) {
+      // raw wire detail intentionally kept for threads (dev panel)
+      return _PanelError(message: _error!, onRetry: _load);
+    }
     if (_threads == null) {
       return const Center(child: CircularProgressIndicator());
     }

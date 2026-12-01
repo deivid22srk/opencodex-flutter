@@ -17,7 +17,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Resume / listar / renomear / fork / apagar | ✅ | `thread/resume`, `thread/list`, `thread/name/set`, `thread/fork`, `thread/delete` + ações na Home (long-press). |
 | Interromper turno | ✅ | `turn/interrupt` (com turnId capturado da resposta, como no original). |
 | Mensagens em fila enquanto o agente trabalha | ✅ | `turn/steer` com `expectedTurnId`; fallback: fila drenada no fim do turno. |
-| Histórico persistente + busca | ✅ | Histórico real do app-server (`CODEX_HOME` no rootfs); busca na Home por título/preview. |
+| Histórico persistente + busca | ✅ | Histórico real do app-server (`CODEX_HOME` no rootfs); filtro local por título/preview + busca full-text `thread/search` (com snippet) na Home. |
 | Arquivar / desarquivar conversa | ✅ | `thread/archive` / `thread/unarchive` (ação na Home + `/archive` no chat); lista de arquivadas no botão de arquivo da Home. |
 | Contador de tokens por conversa | ✅ | Notificação `thread/tokenUsage/updated` vira `TokenUsageEvent`; chip "N tok" no composer e detalhes em `/status` (total + janela de contexto). |
 

@@ -358,6 +358,27 @@ class CodexClient {
         .toList(growable: false);
   }
 
+  /// Full-text search over saved threads (CLI `thread/search`). Returns hits
+  /// with a snippet; an empty term yields no hits (the server rejects it).
+  Future<List<ThreadSearchHit>> searchThreads(
+    String term, {
+    int limit = 30,
+    bool includeArchived = false,
+  }) async {
+    final String query = term.trim();
+    if (query.isEmpty) return const <ThreadSearchHit>[];
+    try {
+      final Object? result = await call('thread/search', <String, dynamic>{
+        'searchTerm': query,
+        'limit': limit,
+        if (includeArchived) 'archived': true,
+      });
+      return extractSearchHits(result as Map<String, dynamic>);
+    } on RpcException {
+      return const <ThreadSearchHit>[];
+    }
+  }
+
   Future<void> delete(String id) =>
       call('thread/delete', <String, dynamic>{'threadId': id}).then((_) {});
 

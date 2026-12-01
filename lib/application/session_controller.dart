@@ -440,6 +440,14 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  /// Server-side full-text search (`thread/search`), with snippets. Falls
+  /// back to the local title filter on the Home when it returns nothing.
+  Future<List<ThreadSearchHit>> searchThreads(String term) async {
+    final CodexClient? client = await _ensureClient();
+    if (client == null) return const <ThreadSearchHit>[];
+    return client.searchThreads(term);
+  }
+
   // ---------- Turn flow ----------
 
   Future<void> send(

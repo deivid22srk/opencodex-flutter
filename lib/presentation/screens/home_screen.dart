@@ -1,12 +1,15 @@
 /// Home: recent threads + search + new thread + one-shot task (exec).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../application/providers.dart';
 import '../../application/session_controller.dart';
+import '../../core/codex/codex_client.dart';
 import '../../core/codex/wire_types.dart';
 import '../../core/runtime/runtime_config.dart';
 import '../../design_system/oc_dimens.dart';
@@ -26,6 +29,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _query = '';
+  Timer? _debounce;
+  List<ThreadSearchHit> _serverHits = const <ThreadSearchHit>[];
+  bool _searching = false;
 
   @override
   void initState() {
@@ -36,18 +42,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// Debounced full-text search; only runs when the runtime is already
+  /// connected (never starts it from a search keystroke).
+  void _onQueryChanged(String value) {
+    setState(() => _query = value);
+    _debounce?.cancel();
+    final String term = value.trim();
+    if (term.isEmpty) {
+      setState(() => _serverHits = const <ThreadSearchHit>[]);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final CodexClient? client = ref.read(runtimeProvider.notifier).client;
+      if (client == null || !client.connected) return;
+      setState(() => _searching = true);
+      final List<ThreadSearchHit> hits = await ref
+          .read(sessionProvider.notifier)
+          .searchThreads(term);
+      if (!mounted) return;
+      setState(() {
+        _serverHits = hits;
+        _searching = false;
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
     final SessionState session = ref.watch(sessionProvider);
     final AppStrings s = context.s;
+    final String lowerQuery = _query.toLowerCase();
     final List<ThreadSummary> filtered = session.threads
         .where(
           (ThreadSummary t) =>
               _query.isEmpty ||
-              t.title.toLowerCase().contains(_query.toLowerCase()) ||
-              (t.preview ?? '').toLowerCase().contains(_query.toLowerCase()),
+              t.title.toLowerCase().contains(lowerQuery) ||
+              (t.preview ?? '').toLowerCase().contains(lowerQuery),
         )
         .toList();
+    // When the local title filter finds nothing but the server search does,
+    // show the server hits (title/preview come from the search thread object).
+    final bool useServerHits = filtered.isEmpty && _serverHits.isNotEmpty;
+    final List<ThreadSummary> threads = useServerHits
+        ? _serverHits.map((ThreadSearchHit h) => h.thread).toList()
+        : filtered;
 
     return Scaffold(
       backgroundColor: c.background,
@@ -93,7 +137,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: OcSpace.lg),
                   TextField(
-                    onChanged: (String v) => setState(() => _query = v),
+                    onChanged: _onQueryChanged,
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       hintText: s.search,
@@ -117,7 +161,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   },
                 ),
               ),
-            if (filtered.isEmpty && !session.busy)
+            if (threads.isEmpty && !session.busy && !_searching)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
@@ -125,7 +169,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   title: s.emptyThreadsTitle,
                   body: session.lastError != null
                       ? 'Não foi possível listar as conversas. O ambiente precisa estar ligado — veja Ambiente no menu.'
-                      : s.emptyThreadsBody,
+                      : (_query.trim().isNotEmpty
+                            ? 'Nenhuma conversa encontrada para “${_query.trim()}”.'
+                            : s.emptyThreadsBody),
                   action: FilledButton.icon(
                     icon: const Icon(Icons.add_rounded),
                     label: Text(s.newThread),
@@ -133,15 +179,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               )
-            else if (filtered.isEmpty && session.busy)
+            else if (threads.isEmpty && session.busy)
               const SliverToBoxAdapter(
                 child: SizedBox(height: 320, child: SkeletonThreadList()),
               )
             else
               SliverList.builder(
-                itemCount: filtered.length,
+                itemCount: threads.length,
                 itemBuilder: (BuildContext context, int index) {
-                  final ThreadSummary t = filtered[index];
+                  final ThreadSummary t = threads[index];
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: ThreadTile(

@@ -129,6 +129,9 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
 - Chat: botão de review abre seletor (4 opções) + diálogo para branch/SHA/
   instruções.
 - Testes: `test/review_target_test.dart`.
+- **CI**: run do b7253c3 passou Analyze ✅ e Test ✅; o Build APK falhou por
+  **rede** (download de `kotlin-compiler-embeddable-2.4.20.jar` do GitHub),
+  não por código. O código está em `main` e foi revalidado no build do Ciclo 9.
 
 ### Ciclo 9 — 2026-12-01 (skeleton de carregamento na Home)
 
@@ -138,6 +141,17 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
 - Home mostra o skeleton enquanto o `thread/list` inicial carrega (vazio +
   `busy`) em vez de piscar o empty state; `loadThreads` marca `busy` só no
   primeiro carregamento (refresh não apaga a lista).
+
+### Ciclo 10 — 2026-12-01 (busca full-text no histórico)
+
+**Busca server-side (paridade `thread/search`)**
+- `CodexClient.searchThreads(term)` → `thread/search`, com `ThreadSearchHit`
+  (thread + snippet) e `extractSearchHits` (puros/testáveis).
+- Home: busca com debounce de 350 ms consulta o servidor quando o runtime já
+  está conectado (nunca inicia o runtime pela busca) e mostra os resultados
+  quando o filtro local por título não acha nada; empty state indica "nenhuma
+  conversa encontrada" com o termo.
+- Testes: `test/thread_search_test.dart`.
 
 ## Limitações conhecidas (honestas)
 

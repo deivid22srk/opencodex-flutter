@@ -14,8 +14,6 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [ ] **MCP stdio dentro do rootfs** — hoje só HTTP; expor `mcp add/list/remove`
   via CLI dentro do proot para servidores stdio.
 - [ ] **Pesquisa na web real** — toggle existe; avaliar ferramenta do provedor.
-- [ ] **`resume` com picker remoto / busca em todo o histórico**
-  (`thread/search`) além do filtro local por título/preview.
 
 ## P2 — UI/UX e qualidade
 - [ ] Acessibilidade (resto): contraste AA no tema claro, alvos de toque ≥ 48dp
@@ -45,3 +43,4 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] Rótulos de acessibilidade nos botões + semântica em CommandCard/DiffView (Ciclo 7).
 - [x] `/review` com alvo: uncommitted, branch base, commit ou instruções (Ciclo 8).
 - [x] Skeleton de carregamento (shimmer) na Home (Ciclo 9).
+- [x] Busca full-text no histórico com `thread/search` + snippets (Ciclo 10).

@@ -498,6 +498,34 @@ class TokenUsageEvent extends UiEvent {
   final TokenUsage usage;
 }
 
+/// One `thread/search` hit: the matched thread plus a text snippet.
+class ThreadSearchHit {
+  ThreadSearchHit({required this.thread, this.snippet = ''});
+
+  factory ThreadSearchHit.fromJson(Map<String, dynamic> json) {
+    final Map<String, dynamic>? thread = json['thread'] is Map<String, dynamic>
+        ? json['thread'] as Map<String, dynamic>
+        : null;
+    return ThreadSearchHit(
+      thread: ThreadSummary.fromJson(thread ?? <String, dynamic>{}),
+      snippet: json['snippet'] as String? ?? '',
+    );
+  }
+
+  final ThreadSummary thread;
+  final String snippet;
+}
+
+/// Parses a `thread/search` response (`{data:[{snippet, thread}]}`).
+List<ThreadSearchHit> extractSearchHits(Map<String, dynamic> root) {
+  final List<dynamic> data = root['data'] as List<dynamic>? ?? const [];
+  return data
+      .whereType<Map<String, dynamic>>()
+      .map(ThreadSearchHit.fromJson)
+      .where((ThreadSearchHit h) => h.thread.id.isNotEmpty)
+      .toList(growable: false);
+}
+
 /// Payload of `thread/list` — pure helper ported from Protocol.kt (BUG-003):
 /// no `sourceKinds`, so user threads created by the app are not filtered out.
 Map<String, dynamic> threadListParams({bool archived = false}) =>

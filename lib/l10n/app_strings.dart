@@ -26,6 +26,10 @@ class AppStrings {
   String get delete => get('delete');
   String get rename => get('rename');
   String get fork => get('fork');
+  String get archive => get('archive');
+  String get unarchive => get('unarchive');
+  String get archivedThreads => get('archivedThreads');
+  String get noArchivedThreads => get('noArchivedThreads');
   String get save => get('save');
   String get close => get('close');
   String get retry => get('retry');
@@ -174,6 +178,10 @@ class AppStrings {
     'delete': 'Apagar',
     'rename': 'Renomear',
     'fork': 'Bifurcar',
+    'archive': 'Arquivar',
+    'unarchive': 'Desarquivar',
+    'archivedThreads': 'Conversas arquivadas',
+    'noArchivedThreads': 'Nenhuma conversa arquivada.',
     'save': 'Salvar',
     'close': 'Fechar',
     'retry': 'Tentar novamente',
@@ -323,6 +331,10 @@ class AppStrings {
     'delete': 'Delete',
     'rename': 'Rename',
     'fork': 'Fork',
+    'archive': 'Archive',
+    'unarchive': 'Unarchive',
+    'archivedThreads': 'Archived threads',
+    'noArchivedThreads': 'No archived threads.',
     'save': 'Save',
     'close': 'Close',
     'retry': 'Retry',

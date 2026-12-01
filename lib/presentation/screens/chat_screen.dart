@@ -24,6 +24,13 @@ import '../widgets/feature_panel.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/model_picker.dart';
 
+/// Compact token count (1.2k, 3.4M) used by the status dialog.
+String _formatTokens(int n) {
+  if (n < 1000) return '$n';
+  if (n < 1000000) return '${(n / 1000).toStringAsFixed(1)}k';
+  return '${(n / 1000000).toStringAsFixed(1)}M';
+}
+
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, this.threadId});
 
@@ -90,6 +97,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _showStatus();
       case '/fork':
         await session.forkThread();
+      case '/archive':
+        final String? active = ref.read(sessionProvider).activeThreadId;
+        if (active != null) {
+          await session.archiveThread(active);
+          if (mounted) context.go('/');
+        }
       case '/clear':
         ref.read(sessionProvider.notifier).clearEntries();
       case '/theme':
@@ -274,6 +287,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       '${ref.read(settingsProvider).defaultModel} · ${ref.read(settingsProvider).reasoningEffort}',
                   onTap: _showModelPicker,
                 ),
+                if (session.tokenUsage != null &&
+                    session.tokenUsage!.total.totalTokens > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Tooltip(
+                      message: 'Tokens usados nesta conversa',
+                      child: ActionChip(
+                        label: Text(
+                          '${_formatTokens(session.tokenUsage!.total.totalTokens)} tok',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        backgroundColor: c.surfaceHigh,
+                        side: BorderSide(color: c.border),
+                        onPressed: () => _showStatus(),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -403,6 +436,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
             if (rateLimit != null)
               _StatusRow('Uso', '${rateLimit.toStringAsFixed(0)}%'),
+            if (session.tokenUsage != null) ...<Widget>[
+              _StatusRow(
+                'Tokens (total)',
+                _formatTokens(session.tokenUsage!.total.totalTokens),
+              ),
+              if (session.tokenUsage!.modelContextWindow != null)
+                _StatusRow(
+                  'Contexto',
+                  '${_formatTokens(session.tokenUsage!.last.totalTokens)} / '
+                      '${_formatTokens(session.tokenUsage!.modelContextWindow!)}',
+                ),
+            ],
           ],
         ),
         actions: <Widget>[
@@ -423,7 +468,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: Text(context.s.commandPalette),
         content: const Text(
           '/new /model /approvals /diff /review /init /compact /status '
-          '/fork /clear /theme /env /x11 /mcp /help /quit\n\n'
+          '/fork /archive /clear /theme /env /x11 /mcp /help /quit\n\n'
           'Digite @ no composer para mencionar arquivos do workspace.',
         ),
         actions: <Widget>[

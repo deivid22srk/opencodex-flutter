@@ -65,6 +65,8 @@ class SessionState {
     this.pendingApproval,
     this.lastError,
     this.busy = false,
+    this.tokenUsage,
+    this.archivedThreads = const <ThreadSummary>[],
   });
 
   final List<ThreadSummary> threads;
@@ -74,6 +76,13 @@ class SessionState {
   final ApprovalRequest? pendingApproval;
   final String? lastError;
   final bool busy;
+
+  /// Archived threads (CLI `codex unarchive`), loaded on demand.
+  final List<ThreadSummary> archivedThreads;
+
+  /// Latest cumulative token accounting for the active thread (nil until the
+  /// app-server emits `thread/tokenUsage/updated`).
+  final TokenUsage? tokenUsage;
 
   SessionState copyWith({
     List<ThreadSummary>? threads,
@@ -85,10 +94,16 @@ class SessionState {
     String? lastError,
     bool clearError = false,
     bool? busy,
+    TokenUsage? tokenUsage,
+    bool clearTokenUsage = false,
+    List<ThreadSummary>? archivedThreads,
+    bool clearActiveThread = false,
   }) {
     return SessionState(
       threads: threads ?? this.threads,
-      activeThreadId: activeThreadId ?? this.activeThreadId,
+      activeThreadId: clearActiveThread
+          ? null
+          : (activeThreadId ?? this.activeThreadId),
       entries: entries ?? this.entries,
       turnActive: turnActive ?? this.turnActive,
       pendingApproval: clearApproval
@@ -96,6 +111,8 @@ class SessionState {
           : (pendingApproval ?? this.pendingApproval),
       lastError: clearError ? null : (lastError ?? this.lastError),
       busy: busy ?? this.busy,
+      tokenUsage: clearTokenUsage ? null : (tokenUsage ?? this.tokenUsage),
+      archivedThreads: archivedThreads ?? this.archivedThreads,
     );
   }
 }
@@ -203,6 +220,7 @@ class SessionController extends Notifier<SessionState> {
     state = state.copyWith(
       busy: true,
       clearError: true,
+      clearTokenUsage: true,
       entries: <ChatEntry>[],
     );
     try {
@@ -226,6 +244,7 @@ class SessionController extends Notifier<SessionState> {
     state = state.copyWith(
       busy: true,
       clearError: true,
+      clearTokenUsage: true,
       entries: <ChatEntry>[],
     );
     try {
@@ -280,11 +299,51 @@ class SessionController extends Notifier<SessionState> {
       await client.delete(id);
       if (state.activeThreadId == id) {
         _pendingOptimistic.clear();
-        state = state.copyWith(activeThreadId: null, entries: <ChatEntry>[]);
+        state = state.copyWith(clearActiveThread: true, entries: <ChatEntry>[]);
       }
       await loadThreads();
     } catch (e) {
       state = state.copyWith(lastError: 'thread/delete falhou: $e');
+    }
+  }
+
+  /// Archives a thread (CLI `codex archive`) so it leaves the recent list.
+  Future<void> archiveThread(String id) async {
+    final CodexClient? client = await _ensureClient();
+    if (client == null) return;
+    try {
+      await client.archive(id);
+      if (state.activeThreadId == id) {
+        _pendingOptimistic.clear();
+        state = state.copyWith(clearActiveThread: true, entries: <ChatEntry>[]);
+      }
+      await loadThreads();
+    } catch (e) {
+      state = state.copyWith(lastError: 'thread/archive falhou: $e');
+    }
+  }
+
+  /// Restores an archived thread (CLI `codex unarchive`).
+  Future<void> unarchiveThread(String id) async {
+    final CodexClient? client = await _ensureClient();
+    if (client == null) return;
+    try {
+      await client.unarchive(id);
+      await loadArchivedThreads();
+      await loadThreads();
+    } catch (e) {
+      state = state.copyWith(lastError: 'thread/unarchive falhou: $e');
+    }
+  }
+
+  Future<void> loadArchivedThreads() async {
+    final CodexClient? client = await _ensureClient();
+    if (client == null) return;
+    try {
+      final List<ThreadSummary> archived = await client.listArchivedThreads();
+      state = state.copyWith(archivedThreads: archived, clearError: true);
+    } catch (e) {
+      state = state.copyWith(lastError: 'thread/list (arquivadas) falhou: $e');
     }
   }
 
@@ -513,6 +572,11 @@ class SessionController extends Notifier<SessionState> {
         );
       case ErrorEvent():
         state = state.copyWith(lastError: event.message);
+      case TokenUsageEvent():
+        if (_machine.ownsEvent(event.threadId, event.turnId) ||
+            event.threadId == state.activeThreadId) {
+          state = state.copyWith(tokenUsage: event.usage);
+        }
       case RuntimeExitedEvent():
         _pendingOptimistic.clear();
         state = state.copyWith(

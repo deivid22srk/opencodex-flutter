@@ -278,6 +278,7 @@ class _SlashHint extends StatelessWidget {
     ('/status', 'Status da sessão'),
     ('/fork', 'Bifurcar conversa'),
     ('/clear', 'Limpar conversa'),
+    ('/archive', 'Arquivar conversa'),
     ('/theme', 'Trocar tema'),
     ('/env', 'Ambientes'),
     ('/mcp', 'Servidores MCP'),

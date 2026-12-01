@@ -18,6 +18,8 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Interromper turno | ✅ | `turn/interrupt` (com turnId capturado da resposta, como no original). |
 | Mensagens em fila enquanto o agente trabalha | ✅ | `turn/steer` com `expectedTurnId`; fallback: fila drenada no fim do turno. |
 | Histórico persistente + busca | ✅ | Histórico real do app-server (`CODEX_HOME` no rootfs); busca na Home por título/preview. |
+| Arquivar / desarquivar conversa | ✅ | `thread/archive` / `thread/unarchive` (ação na Home + `/archive` no chat); lista de arquivadas no botão de arquivo da Home. |
+| Contador de tokens por conversa | ✅ | Notificação `thread/tokenUsage/updated` vira `TokenUsageEvent`; chip "N tok" no composer e detalhes em `/status` (total + janela de contexto). |
 
 ## Slash commands e atalhos
 
@@ -67,7 +69,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Provedores e modelos | ✅ | `model/list` nativo + provedor externo OpenAI-compat (`base_url`/`model`/chave via env `OPENCODEX_PROVIDER_KEY`, igual ao original). |
 | Autenticação | ✅ | `account/login/start` (apiKey / chatgptDeviceCode com fallback browser), `account/read`, `account/logout`; chave em secure storage. |
 | MCP | ✅/🟡 | UI de servidores HTTP (adicionar/listar/toggle/remover/verificar via `initialize`+`tools/list`+`tools/call`); stdio ❌ fora do rootfs; no runtime, MCP segue configurável via `config.toml`. |
-| Contador de tokens e custo | 🟡 | `account/rateLimits/read` para uso percentual (ChatGPT); token usage por thread (`thread/tokenUsage/updated`) existe no schema mas não é repassado pelo cliente — pendência honesta (igual ao original). |
+| Contador de tokens e custo | ✅/🟡 | `account/rateLimits/read` para uso percentual (ChatGPT); uso de tokens por thread via `thread/tokenUsage/updated` → chip no composer + `/status`. Custo monetário ainda não é reportado pelo 0.172. |
 | `/compact` | ✅ | `thread/compact/start`. |
 | Pesquisa na web | 🟡 | Toggle em Settings (ferramenta opcional quando o modelo/provedor suporta); não há método dedicado no 0.172. |
 

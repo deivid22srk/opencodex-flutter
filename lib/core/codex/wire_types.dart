@@ -433,13 +433,80 @@ class RuntimeExitedEvent extends UiEvent {
   final int code;
 }
 
+/// Per-turn and cumulative token accounting for one thread (payload of the
+/// `thread/tokenUsage/updated` notification). Parity with the token counter the
+/// Codex CLI shows; the app previously dropped this notification entirely.
+class TokenUsage {
+  const TokenUsage({
+    this.total = const TokenBreakdown(),
+    this.last = const TokenBreakdown(),
+    this.modelContextWindow,
+  });
+
+  factory TokenUsage.fromJson(Map<String, dynamic> json) => TokenUsage(
+    total: TokenBreakdown.fromJson(
+      json['total'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+    ),
+    last: TokenBreakdown.fromJson(
+      json['last'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+    ),
+    modelContextWindow: (json['modelContextWindow'] as num?)?.toInt(),
+  );
+
+  final TokenBreakdown total;
+  final TokenBreakdown last;
+  final int? modelContextWindow;
+
+  /// Context-window utilisation of the most recent turn, when known.
+  double? get contextUsedFraction {
+    final int? window = modelContextWindow;
+    if (window == null || window <= 0) return null;
+    return (last.totalTokens / window).clamp(0.0, 1.0);
+  }
+}
+
+/// One token-usage snapshot (`TokenUsageBreakdown` in the 0.172 schema).
+class TokenBreakdown {
+  const TokenBreakdown({
+    this.totalTokens = 0,
+    this.inputTokens = 0,
+    this.cachedInputTokens = 0,
+    this.outputTokens = 0,
+    this.reasoningOutputTokens = 0,
+  });
+
+  factory TokenBreakdown.fromJson(Map<String, dynamic> json) {
+    int intOf(String key) => (json[key] as num?)?.toInt() ?? 0;
+    return TokenBreakdown(
+      totalTokens: intOf('totalTokens'),
+      inputTokens: intOf('inputTokens'),
+      cachedInputTokens: intOf('cachedInputTokens'),
+      outputTokens: intOf('outputTokens'),
+      reasoningOutputTokens: intOf('reasoningOutputTokens'),
+    );
+  }
+
+  final int totalTokens;
+  final int inputTokens;
+  final int cachedInputTokens;
+  final int outputTokens;
+  final int reasoningOutputTokens;
+}
+
+class TokenUsageEvent extends UiEvent {
+  TokenUsageEvent(this.usage, {super.threadId, super.turnId});
+  final TokenUsage usage;
+}
+
 /// Payload of `thread/list` — pure helper ported from Protocol.kt (BUG-003):
 /// no `sourceKinds`, so user threads created by the app are not filtered out.
-Map<String, dynamic> threadListParams() => <String, dynamic>{
-  'limit': 50,
-  'sortKey': 'updated_at',
-  'sortDirection': 'desc',
-};
+Map<String, dynamic> threadListParams({bool archived = false}) =>
+    <String, dynamic>{
+      'limit': 50,
+      'sortKey': 'updated_at',
+      'sortDirection': 'desc',
+      if (archived) 'archived': true,
+    };
 
 /// Extracts history items from `thread/turns/list` (data/turns arrays).
 List<ItemInfo> extractHistoryItems(Map<String, dynamic> root) {

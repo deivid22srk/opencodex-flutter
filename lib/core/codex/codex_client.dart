@@ -287,6 +287,23 @@ class CodexClient {
   Future<void> archive(String id) =>
       call('thread/archive', <String, dynamic>{'threadId': id}).then((_) {});
 
+  Future<void> unarchive(String id) =>
+      call('thread/unarchive', <String, dynamic>{'threadId': id}).then((_) {});
+
+  /// Lists archived threads (CLI `codex unarchive` picker).
+  Future<List<ThreadSummary>> listArchivedThreads() async {
+    final Object? result = await call(
+      'thread/list',
+      threadListParams(archived: true),
+    );
+    final Map<String, dynamic> obj = result as Map<String, dynamic>;
+    final List<dynamic> data = obj['data'] as List<dynamic>? ?? const [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(ThreadSummary.fromJson)
+        .toList(growable: false);
+  }
+
   Future<void> delete(String id) =>
       call('thread/delete', <String, dynamic>{'threadId': id}).then((_) {});
 
@@ -781,6 +798,18 @@ Este arquivo orienta o agente sobre como trabalhar neste workspace.
             reason: str('reason'),
           ),
         );
+      case 'thread/tokenUsage/updated':
+        final Map<String, dynamic>? usage =
+            obj['tokenUsage'] as Map<String, dynamic>?;
+        if (usage != null) {
+          _events.add(
+            TokenUsageEvent(
+              TokenUsage.fromJson(usage),
+              threadId: str('threadId') ?? threadId,
+              turnId: str('turnId'),
+            ),
+          );
+        }
       default:
         break;
     }

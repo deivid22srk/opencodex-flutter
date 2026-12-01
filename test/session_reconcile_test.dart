@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencodex/application/session_controller.dart';
+import 'package:opencodex/core/codex/wire_types.dart';
 
 /// BUG-002 regression (mirrors `ReconcileUpsertTest.kt` from the Kotlin
 /// reference on branch feat/codex-desktop-ui-virtual-env): the app-server
@@ -105,5 +106,24 @@ void main() {
     );
     final List<ChatEntry> result = reconcileUpsert(messages, command);
     expect(result, hasLength(2));
+  });
+
+  test('copyWith(clearActiveThread: true) drops the active thread', () {
+    // Regression: archiving/deleting the active thread used to pass
+    // `activeThreadId: null`, which the null-coalescing copyWith ignored,
+    // leaving the deleted/archived thread selected.
+    const SessionState initial = SessionState(
+      activeThreadId: 'th1',
+      tokenUsage: TokenUsage(total: TokenBreakdown(totalTokens: 9)),
+      archivedThreads: <ThreadSummary>[],
+    );
+    final SessionState cleared = initial.copyWith(
+      clearActiveThread: true,
+      clearTokenUsage: true,
+    );
+    expect(cleared.activeThreadId, isNull);
+    expect(cleared.tokenUsage, isNull);
+    // A normal copyWith still keeps the previous value.
+    expect(initial.copyWith(busy: true).activeThreadId, 'th1');
   });
 }

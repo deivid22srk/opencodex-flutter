@@ -79,6 +79,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onPressed: () =>
                             showFeaturePanel(context, initialTab: 0),
                       ),
+                      IconButton(
+                        tooltip: context.s.archivedThreads,
+                        icon: const Icon(Icons.archive_outlined, size: 22),
+                        onPressed: () => _showArchived(context, ref),
+                      ),
                       FilledButton.icon(
                         icon: const Icon(Icons.add_rounded, size: 20),
                         label: Text(s.newThread),
@@ -158,6 +163,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (id != null && context.mounted) context.go('/chat/$id');
   }
 
+  /// Archived threads sheet (CLI `codex unarchive`): list + restore.
+  Future<void> _showArchived(BuildContext context, WidgetRef ref) async {
+    await ref.read(sessionProvider.notifier).loadArchivedThreads();
+    if (!context.mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext ctx) {
+        return Consumer(
+          builder: (BuildContext ctx, WidgetRef ref2, Widget? _) {
+            final SessionState session = ref2.watch(sessionProvider);
+            final List<ThreadSummary> archived = session.archivedThreads;
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.sizeOf(ctx).height * 0.6,
+                child: Column(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.all(OcSpace.lg),
+                      child: Row(
+                        children: <Widget>[
+                          const Icon(Icons.archive_outlined, size: 20),
+                          const SizedBox(width: OcSpace.sm),
+                          Text(
+                            ctx.s.archivedThreads,
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: archived.isEmpty
+                          ? Center(child: Text(ctx.s.noArchivedThreads))
+                          : ListView.builder(
+                              itemCount: archived.length,
+                              itemBuilder: (BuildContext context, int index) {
+                                final ThreadSummary t = archived[index];
+                                return ListTile(
+                                  title: Text(
+                                    t.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(_relative(t.updatedAt)),
+                                  trailing: TextButton.icon(
+                                    icon: const Icon(
+                                      Icons.unarchive_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(ctx.s.unarchive),
+                                    onPressed: () async {
+                                      await ref2
+                                          .read(sessionProvider.notifier)
+                                          .unarchiveThread(t.id);
+                                    },
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _threadActions(BuildContext context, WidgetRef ref, ThreadSummary t) {
     showModalBottomSheet<void>(
       context: context,
@@ -189,6 +265,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     await ref.read(sessionProvider.notifier).openThread(t.id);
                     await ref.read(sessionProvider.notifier).renameThread(name);
                   }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.archive_outlined),
+                title: Text(context.s.archive),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await ref.read(sessionProvider.notifier).archiveThread(t.id);
                 },
               ),
               ListTile(

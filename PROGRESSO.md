@@ -1,0 +1,53 @@
+# PROGRESSO — OpenCodex Flutter
+
+Log de ciclos (data/hora, o que foi feito, resultado do build). Binário de
+referência: `codex-cli 0.172.0` (`app-server`, schema gerado com
+`app-server generate-json-schema --experimental`).
+
+## Como este arquivo é usado
+
+- Ler este arquivo e o `BACKLOG.md` no início de cada ciclo.
+- Registrar cada ciclo com data/hora UTC, arquivos tocados e resultado do CI.
+- Se o contexto da conversa reiniciar, o trabalho continua do último ciclo
+  registrado aqui.
+
+## Ciclos
+
+### Ciclo 1 — 2026-12-01 (token usage + archive/unarchive)
+
+Objetivo: fechar duas lacunas de paridade documentadas na matriz (`docs/parity-checklist.md`).
+
+**Contador de tokens (era 🟡)**
+- `lib/core/codex/wire_types.dart`: novos `TokenUsage`, `TokenBreakdown`,
+  `TokenUsageEvent` (parse tolerante de `thread/tokenUsage/updated`).
+- `lib/core/codex/codex_client.dart`: trata a notificação
+  `thread/tokenUsage/updated` e emite `TokenUsageEvent`.
+- `lib/application/session_controller.dart`: `SessionState.tokenUsage`,
+  limpo ao trocar de thread; atualizado no evento.
+- `lib/presentation/screens/chat_screen.dart`: chip "N tok" no composer e
+  linhas de total/contexto no `/status`.
+- Teste: `test/token_usage_test.dart` (parse, payload incompleto, janela 0,
+  notificação → evento).
+
+**Arquivar/desarquivar (CLI `archive`/`unarchive`)**
+- `CodexClient.archive/unarchive/listArchivedThreads`; `threadListParams(archived:)`.
+- `SessionController.archiveThread/unarchiveThread/loadArchivedThreads` +
+  `SessionState.archivedThreads`.
+- Home: ação "Arquivar" no long-press, botão de arquivadas com lista e
+  "Desarquivar"; `/archive` no chat e no hint do composer.
+- l10n pt/en para os novos textos.
+
+**Validação**
+- `dart format` limpo nos arquivos alterados.
+- Lógica pura validada com `dart run` (script standalone sobre
+  `wire_types.dart`): parse de tokens, `threadListParams(archived:)`,
+  timestamps — tudo OK.
+- `flutter analyze`/`flutter test` rodam no CI (o Termux arm64 não tem Flutter
+  Linux; o host Linux do Flutter só distribui x64). CI é a fonte de verdade.
+
+**Build**: aguardando run do workflow `build-apk.yml` do commit deste ciclo.
+
+## Limitações conhecidas (honestas)
+
+- Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.
+- Custo monetário por token não é exposto pelo app-server 0.172.

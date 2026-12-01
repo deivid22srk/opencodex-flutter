@@ -118,6 +118,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: 'Workspace / projeto',
+                        icon: const Icon(Icons.workspaces_outline, size: 22),
+                        onPressed: () => _showWorkspaces(context, ref),
+                      ),
+                      IconButton(
                         tooltip: context.s.featurePanelTitle,
                         icon: const Icon(Icons.tune_rounded, size: 22),
                         onPressed: () =>
@@ -208,9 +213,87 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _newThread(BuildContext context, WidgetRef ref) async {
     final SessionController controller = ref.read(sessionProvider.notifier);
-    await controller.newThread(OcRuntimeConfig.workspace);
+    await controller.newThread(controller.workspace);
     final String? id = ref.read(sessionProvider).activeThreadId;
     if (id != null && context.mounted) context.go('/chat/$id');
+  }
+
+  /// Workspace/project switcher (parity with the CLI's `-C` / project cwd):
+  /// pick an existing subdir of the workspace or create a new project folder.
+  Future<void> _showWorkspaces(BuildContext context, WidgetRef ref) async {
+    final SessionController controller = ref.read(sessionProvider.notifier);
+    final List<String> projects = await controller.listProjects();
+    if (!context.mounted) return;
+    final String active = controller.workspace;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(OcSpace.lg),
+                child: Row(
+                  children: <Widget>[
+                    const Icon(Icons.workspaces_outline, size: 20),
+                    const SizedBox(width: OcSpace.sm),
+                    Text(
+                      'Workspace / projeto',
+                      style: Theme.of(ctx).textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('Workspace raiz'),
+                subtitle: Text(CodexClient.workspaceRoot),
+                trailing: active == CodexClient.workspaceRoot
+                    ? Icon(Icons.check_rounded, color: ctx.oc.accent)
+                    : null,
+                onTap: () {
+                  controller.selectWorkspace(CodexClient.workspaceRoot);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+              for (final String name in projects)
+                ListTile(
+                  leading: const Icon(Icons.folder_copy_outlined),
+                  title: Text(name),
+                  subtitle: Text('${CodexClient.workspaceRoot}/$name'),
+                  trailing: active == '${CodexClient.workspaceRoot}/$name'
+                      ? Icon(Icons.check_rounded, color: ctx.oc.accent)
+                      : null,
+                  onTap: () {
+                    controller.selectWorkspace(
+                      '${CodexClient.workspaceRoot}/$name',
+                    );
+                    Navigator.of(ctx).pop();
+                  },
+                ),
+              ListTile(
+                leading: Icon(
+                  Icons.create_new_folder_outlined,
+                  color: ctx.oc.accent,
+                ),
+                title: const Text('Novo projeto…'),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  final String? name = await _askText(
+                    context,
+                    'Novo projeto',
+                    '',
+                  );
+                  if (name != null) await controller.newProject(name);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   /// Archived threads sheet (CLI `codex unarchive`): list + restore.

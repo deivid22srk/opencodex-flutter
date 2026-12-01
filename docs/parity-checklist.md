@@ -50,7 +50,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 
 | Recurso | Status | Como é feito |
 |---|---|---|
-| Seletor/gerenciador de projetos/workspaces | 🟡 | Workspace único `/root/workspace` (igual ao original); múltiplos projetos ficam para v0.2 (o app-server é iniciado com um cwd). |
+| Seletor/gerenciador de projetos/workspaces | ✅/🟡 | Workspace raiz `/root/workspace` + subprojetos: seletor na Home lista `fs/readDirectory`, cria `fs/createDirectory` e passa o `cwd` do projeto ao `thread/start`. Troca vale para a próxima conversa. |
 | Explorador de arquivos + visualizador | ✅ | Tela Arquivos: `fuzzyFileSearch` (runtime) ou listing local (compat/desktop) + visualizador com syntax highlight e números de linha. |
 | Visualizador de diff (unificado/lado a lado) | ✅ | `DiffView` com parse próprio de unified diff, badges novo/apagado, +/- por hunk. |
 | Aceitar/rejeitar por arquivo/trecho | 🟡 | No transporte compat, `apply_patch` pede aprovação por patch; no runtime, a aprovação é a do app-server (por ação, não por trecho). |

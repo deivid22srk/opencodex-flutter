@@ -153,6 +153,17 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
   conversa encontrada" com o termo.
 - Testes: `test/thread_search_test.dart`.
 
+### Ciclo 11 — 2026-12-01 (workspace/Projetos)
+
+**Projetos (era 🟡 workspace único)**
+- `CodexClient.listDirectories` (`fs/readDirectory`) e `createProjectDir`
+  (`fs/createDirectory`) + `projectPath` (puro, bloqueia `..`/traversal).
+- `SessionController.workspace`/`selectWorkspace`/`newProject`; `send` e as
+  telas usam o workspace ativo ao criar thread (`cwd` do `thread/start`).
+- Home: botão "Workspace / projeto" lista subpastas, marca a ativa e cria
+  novo projeto (com sanitização do nome).
+- Testes: `test/workspace_test.dart` (slug, traversal, vazio, hífens).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

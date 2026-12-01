@@ -24,6 +24,9 @@ final Logger _log = Logger(
 class CodexClient {
   CodexClient(this._transport);
 
+  /// Default guest workspace root inside the proot rootfs.
+  static const String workspaceRoot = '/root/workspace';
+
   static const int callTimeoutMs = 60 * 1000;
 
   final ProcessTransport _transport;
@@ -377,6 +380,51 @@ class CodexClient {
     } on RpcException {
       return const <ThreadSearchHit>[];
     }
+  }
+
+  /// Direct subdirectory names of [path] (guest path) via `fs/readDirectory`.
+  /// Used to list existing project folders inside the workspace.
+  Future<List<String>> listDirectories(String path) async {
+    try {
+      final Object? result = await call('fs/readDirectory', <String, dynamic>{
+        'path': path,
+      });
+      final Map<String, dynamic> obj = result as Map<String, dynamic>;
+      final List<dynamic> entries =
+          obj['entries'] as List<dynamic>? ?? const [];
+      return entries
+          .whereType<Map<String, dynamic>>()
+          .where((Map<String, dynamic> e) => e['isDirectory'] == true)
+          .map((Map<String, dynamic> e) => e['fileName'] as String? ?? '')
+          .where((String n) => n.isNotEmpty && !n.startsWith('.'))
+          .toList(growable: false);
+    } on RpcException {
+      return const <String>[];
+    }
+  }
+
+  /// Creates a project directory inside the workspace via `fs/createDirectory`
+  /// (idempotent server-side when it already exists).
+  Future<String> createProjectDir(String name) async {
+    final String path = projectPath(name);
+    await call('fs/createDirectory', <String, dynamic>{
+      'path': path,
+      'recursive': true,
+    });
+    return path;
+  }
+
+  /// Sanitizes a project name into a safe directory and returns the guest path
+  /// `/root/workspace/<slug>`. Pure so the slug rules are unit tested.
+  static String projectPath(String name) {
+    final String slug = name
+        .trim()
+        // Any run of chars outside [A-Za-z0-9_-] becomes a dash; dots are
+        // stripped entirely so no path traversal (..) can ever appear.
+        .replaceAll(RegExp(r'[^\w-]+'), '-')
+        .replaceAll(RegExp(r'^[-]+|[-]+$'), '');
+    final String safe = slug.isEmpty ? 'projeto' : slug;
+    return '$workspaceRoot/$safe';
   }
 
   Future<void> delete(String id) =>

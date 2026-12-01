@@ -84,7 +84,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final CodexClient? client = ref.read(runtimeProvider.notifier).client;
     switch (command) {
       case '/new':
-        await session.newThread(OcRuntimeConfig.workspace);
+        await session.newThread(session.workspace);
         final String? id = ref.read(sessionProvider).activeThreadId;
         if (id != null && mounted) context.go('/chat/$id');
       case '/model':

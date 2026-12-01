@@ -44,3 +44,5 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] `/review` com alvo: uncommitted, branch base, commit ou instruções (Ciclo 8).
 - [x] Skeleton de carregamento (shimmer) na Home (Ciclo 9).
 - [x] Busca full-text no histórico com `thread/search` + snippets (Ciclo 10).
+- [x] Workspace/projetos: subpastas do workspace, criar projeto e iniciar
+  conversas no `cwd` do projeto (Ciclo 11).

@@ -41,16 +41,6 @@ class NativeTransportException implements Exception {
   String toString() => 'NativeTransportException($code): $detail';
 }
 
-typedef _OcxVersionNative = ffi.Pointer<ffi_pkg.Utf8> Function();
-typedef _OcxFreeNative = ffi.Void Function(ffi.Pointer<ffi.Char>);
-typedef _OcxInitNative = ffi.Int32 Function(
-  ffi.Pointer<ffi.Char>,
-  ffi.Int64,
-  ffi.Pointer<ffi.Void>,
-);
-typedef _OcxSendNative = ffi.Int32 Function(ffi.Pointer<ffi.Char>);
-typedef _OcxShutdownNative = ffi.Int32 Function();
-
 class NativeTransport implements ProcessTransport {
   NativeTransport._({
     required this.codexHome,
@@ -126,15 +116,19 @@ class NativeTransport implements ProcessTransport {
   /// Versão da biblioteca nativa (`opencodex-native/x.y.z codex/…`).
   static String? versionOf(ffi.DynamicLibrary lib) {
     try {
-      final fn = lib
-          .lookup<ffi.NativeFunction<_OcxVersionNative>>('ocx_version')
-          .asFunction<_OcxVersionNative>();
+      final ffi.Pointer<ffi_pkg.Utf8> Function() fn = lib
+          .lookup<
+            ffi.NativeFunction<ffi.Pointer<ffi_pkg.Utf8> Function()>
+          >('ocx_version')
+          .asFunction();
       final ffi.Pointer<ffi_pkg.Utf8> ptr = fn();
       if (ptr == ffi.nullptr) return null;
       final String value = ptr.toDartString();
-      final free = lib
-          .lookup<ffi.NativeFunction<_OcxFreeNative>>('ocx_free')
-          .asFunction<_OcxFreeNative>();
+      final void Function(ffi.Pointer<ffi.Char>) free = lib
+          .lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Char>)>>(
+            'ocx_free',
+          )
+          .asFunction();
       free(ptr.cast<ffi.Char>());
       return value;
     } catch (_) {
@@ -194,9 +188,17 @@ class NativeTransport implements ProcessTransport {
     final ffi.Pointer<ffi_pkg.Utf8> configPtr =
         config.toNativeUtf8(allocator: ffi_pkg.malloc);
     try {
-      final init = lib
-          .lookup<ffi.NativeFunction<_OcxInitNative>>('ocx_init')
-          .asFunction<_OcxInitNative>();
+      final int Function(ffi.Pointer<ffi.Char>, int, ffi.Pointer<ffi.Void>) init = lib
+          .lookup<
+            ffi.NativeFunction<
+              ffi.Int32 Function(
+                ffi.Pointer<ffi.Char>,
+                ffi.Int64,
+                ffi.Pointer<ffi.Void>,
+              )
+            >
+          >('ocx_init')
+          .asFunction();
       final int code = init(
         configPtr.cast<ffi.Char>(),
         port.sendPort.nativePort,
@@ -227,9 +229,11 @@ class NativeTransport implements ProcessTransport {
     final ffi.Pointer<ffi_pkg.Utf8> ptr =
         line.toNativeUtf8(allocator: ffi_pkg.malloc);
     try {
-      final send = lib
-          .lookup<ffi.NativeFunction<_OcxSendNative>>('ocx_send')
-          .asFunction<_OcxSendNative>();
+      final int Function(ffi.Pointer<ffi.Char>) send = lib
+          .lookup<ffi.NativeFunction<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>>(
+            'ocx_send',
+          )
+          .asFunction();
       final int code = send(ptr.cast<ffi.Char>());
       if (code != _ocxOk) {
         throw NativeTransportException(
@@ -247,9 +251,9 @@ class NativeTransport implements ProcessTransport {
     if (!_running) return;
     final lib = _libOrThrow;
     try {
-      final shutdown = lib
-          .lookup<ffi.NativeFunction<_OcxShutdownNative>>('ocx_shutdown')
-          .asFunction<_OcxShutdownNative>();
+      final int Function() shutdown = lib
+          .lookup<ffi.NativeFunction<ffi.Int32 Function()>>('ocx_shutdown')
+          .asFunction();
       final int code = shutdown();
       if (code != _ocxOk) {
         _logs.add('codex-mobile: ocx_shutdown retornou $code');

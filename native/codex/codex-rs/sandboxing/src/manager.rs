@@ -611,6 +611,8 @@ impl SandboxManager {
             },
             #[cfg(not(target_os = "macos"))]
             SandboxType::MacosSeatbelt => return Err(SandboxTransformError::SeatbeltUnavailable),
+            // OPENCODEX: MXC é Windows-only (dependência cfg(windows)).
+            #[cfg(windows)]
             SandboxType::WindowsMxc => {
                 if !codex_mxc_sandbox::is_available() {
                     return Err(SandboxTransformError::WindowsMxcPreparation(
@@ -627,6 +629,12 @@ impl SandboxManager {
                     route: managed_network.as_ref(),
                 }
             }
+            // OPENCODEX: fora do Windows, WindowsMxc não tem executor — erro
+            // honesto em vez de compilar mxc-sdk/openssl.
+            #[cfg(not(windows))]
+            SandboxType::WindowsMxc => Err(SandboxTransformError::WindowsMxcPreparation(
+                "native MXC is only available on Windows".into(),
+            )),
             #[cfg(not(windows))]
             SandboxType::WindowsRestrictedToken => {
                 prepare_native_sandbox(&mut exec, managed_mitm_ca_trust_bundle_path.as_ref())?;

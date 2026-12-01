@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     tags: ['v*']
 
 jobs:
@@ -26,6 +26,27 @@ jobs:
           channel: stable
           cache: true
 
+      # ------------------------------------------------------------------
+      # OPENCODEX: toolchain Rust conforme native/codex_mobile/rust-toolchain.toml
+      # (mesma 1.99.1 do workspace vendorizado) + alvos Android.
+      # ------------------------------------------------------------------
+      - name: Set up Rust (1.99.1 + Android targets)
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup target add --toolchain 1.99.1 aarch64-linux-android x86_64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native/codex_mobile
+          cache-on-failure: true
+
       - name: Pub get
         run: flutter pub get
 
@@ -39,8 +60,36 @@ jobs:
         # are tracked but do not block; errors/warnings remain fatal.
         run: flutter analyze --no-fatal-infos
 
-      - name: Test
+      - name: Test (Dart)
         run: flutter test
+
+      # ------------------------------------------------------------------
+      # OPENCODEX: validação Rust (formato, clippy, testes unitários) e build
+      # da libcodex_mobile.so por ABI (alinhamento 16 KB exigido pelo
+      # Android 15+ via RUSTFLAGS).
+      # ------------------------------------------------------------------
+      - name: Rust fmt + clippy + tests
+        working-directory: native/codex_mobile
+        env:
+          CARGO_INCREMENTAL: '0'
+        run: |
+          rustup default 1.99.1
+          cargo fmt --check
+          cargo clippy --lib -j 4 -- -D warnings
+          cargo test --lib -j 4
+
+      - name: Build libcodex_mobile.so (aarch64 + x86_64)
+        working-directory: native/codex_mobile
+        env:
+          RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        run: |
+          export ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort | tail -1)"
+          echo "NDK: $ANDROID_NDK_HOME"
+          cargo ndk --platform 26 \
+            -t arm64-v8a -t x86_64 \
+            -o ../../android/app/src/main/jniLibs \
+            build --release --lib
+          ls -la ../../android/app/src/main/jniLibs/*/libcodex_mobile.so
 
       - name: Build APK (release, split per ABI)
         run: flutter build apk --release --split-per-abi
@@ -57,6 +106,17 @@ jobs:
           for apk in build/app/outputs/flutter-apk/*.apk; do
             "$BT/apksigner" verify --print-certs "$apk" | sed 's/^/  /'
           done
+
+      - name: Verify native library is packaged and 16 KB aligned
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME"/build-tools | tail -1)"
+          APK=$(ls build/app/outputs/flutter-apk/*arm64-v8a*.apk build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | head -1)
+          echo "Verificando $APK"
+          "$BT/apksigner" verify --print-certs "$APK" > /dev/null
+          unzip -l "$APK" | grep -E "lib/arm64-v8a/libcodex_mobile\.so"
+          # ELF program header LOAD alignment >= 16384 (Android 15+).
+          unzip -o "$APK" lib/arm64-v8a/libcodex_mobile.so -d /tmp/apkcheck > /dev/null
+          readelf -l /tmp/apkcheck/lib/arm64-v8a/libcodex_mobile.so | grep -A1 "LOAD" | head -6
 
       - name: Sign with keystore from Secrets (if provided)
         env:

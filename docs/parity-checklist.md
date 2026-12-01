@@ -63,7 +63,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 
 | Recurso | Status | Como é feito |
 |---|---|---|
-| Tela de configurações (~ config.toml) | ✅ | Modelo, esforço, aprovação, sandbox, notificações, idioma, tema, acento, provedor externo, GitHub. |
+| Tela de configurações (~ config.toml) | ✅ | Modelo, esforço, aprovação, sandbox, notificações, idioma, tema, acento, provedor externo, GitHub. `config/read` é puxado ao abrir a Home e sincroniza modelo/esforço/aprovação/sandbox; `thread/start` já recebe esses valores. |
 | Import/export de config | 🟡 | Settings persistidos em JSON (SharedPreferences); export/import de arquivo na v0.2. |
 | AGENTS.md | ✅ | `/init` gera; conteúdo injetado pelo app-server como instruções do projeto. |
 | Provedores e modelos | ✅ | `model/list` nativo + provedor externo OpenAI-compat (`base_url`/`model`/chave via env `OPENCODEX_PROVIDER_KEY`, igual ao original). |

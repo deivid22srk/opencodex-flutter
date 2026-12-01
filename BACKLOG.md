@@ -10,11 +10,6 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
   qualquer item novo.
 
 ## P1 — paridade com o Codex CLI
-- [ ] **Anexo de imagem no prompt** — o `turn/start` aceita `input` multimodal
-  (`type: "image"`), mas o seletor de imagens não está plugado no composer
-  (`onAttachImage` existe e não é ligado). Implementar file picker + envio.
-- [ ] **`config/read` aplicado ao abrir o app** — hoje a UI usa defaults locais;
-  ler `config/read` no início e sincronizar modelo/esforço/aprovação/sandbox.
 - [ ] **Import/export de config** — exportar/importar o JSON de settings
   (SharedPreferences) por arquivo, além de edição direta do TOML.
 - [ ] **Perfis múltiplos** (`profiles` do config.toml) com troca rápida.
@@ -48,3 +43,6 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 ## Concluído
 - [x] Contador de tokens por conversa (Ciclo 1).
 - [x] Arquivar/desarquivar conversa (Ciclo 1).
+- [x] Anexo de imagem no prompt (Ciclo 2).
+- [x] `config/read` sincronizado ao abrir + modelo/aprovação/sandbox no
+  `thread/start` (Ciclo 3).

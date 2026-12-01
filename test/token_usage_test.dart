@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opencodex/application/session_controller.dart';
 import 'package:opencodex/core/codex/codex_client.dart';
 import 'package:opencodex/core/codex/process_transport.dart';
 import 'package:opencodex/core/codex/wire_types.dart';
@@ -153,6 +154,39 @@ void main() {
       expect(input, hasLength(3));
       expect(input[1]['path'], '/root/a.png');
       expect(input[2]['path'], '/root/c.png');
+    });
+  });
+
+  group('ConfigSync.fromConfig (config/read parity)', () {
+    test('maps model/effort/approval/sandbox', () {
+      final ConfigSync sync = ConfigSync.fromConfig(<String, dynamic>{
+        'model': 'gpt-5-codex',
+        'model_reasoning_effort': 'high',
+        'approval_policy': 'never',
+        'sandbox_mode': 'workspace-write',
+      });
+      expect(sync.model, 'gpt-5-codex');
+      expect(sync.effort, 'high');
+      expect(sync.approvalPolicy, 'never');
+      expect(sync.sandboxMode, 'workspace-write');
+      expect(sync.isEmpty, isFalse);
+    });
+
+    test('ignores missing/blank/non-string values', () {
+      final ConfigSync sync = ConfigSync.fromConfig(<String, dynamic>{
+        'model': '  ',
+        'model_reasoning_effort': 42,
+        'approval_policy': 'on-request',
+      });
+      expect(sync.model, isNull);
+      expect(sync.effort, isNull);
+      expect(sync.approvalPolicy, 'on-request');
+      expect(sync.sandboxMode, isNull);
+    });
+
+    test('empty config is empty and never throws', () {
+      final ConfigSync sync = ConfigSync.fromConfig(const <String, dynamic>{});
+      expect(sync.isEmpty, isTrue);
     });
   });
 }

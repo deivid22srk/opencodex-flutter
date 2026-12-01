@@ -45,7 +45,32 @@ Objetivo: fechar duas lacunas de paridade documentadas na matriz (`docs/parity-c
 - `flutter analyze`/`flutter test` rodam no CI (o Termux arm64 não tem Flutter
   Linux; o host Linux do Flutter só distribui x64). CI é a fonte de verdade.
 
-**Build**: aguardando run do workflow `build-apk.yml` do commit deste ciclo.
+**Build**: run `46633037838` — Analyze ✅ e Test ✅ (commit 5003e1b).
+
+### Ciclo 2 — 2026-12-01 (anexo de imagem)
+
+**Anexo de imagem (era 🟡)**
+- `CodexClient.buildTurnInput` gera itens `text` + `localImage`; caminhos do
+  seletor Android são copiados para `/root/workspace/.oc-attachments/` por
+  `importImageToWorkspace` (o app-server no proot precisa de caminho guest).
+- `startTurn`/`steer` aceitam `imagePaths`; `send`/fila carregam as imagens.
+- Chat: botão "+" abre `file_picker`, mostra prévias com remover e envia junto.
+- Balão do usuário mostra chips dos anexos.
+- Testes: `buildTurnInput` (texto puro, caminho guest, host descartado, misto).
+- Bug corrigido: fake de `ProcessTransport` no teste não implementava
+  `exitSummary` (quebrava o Analyze do commit anterior).
+
+**Build**: Analyze ✅ / Test ✅ no run do commit 5003e1b.
+
+### Ciclo 3 — 2026-12-01 (config/read)
+
+**Sincronização de config (era implícita)**
+- `ConfigSync.fromConfig` (puro/testável) extrai modelo/esforço/aprovação/
+  sandbox de `config/read`.
+- `SessionController.syncConfigFromServer` aplica os valores nas settings uma
+  vez por sessão (chamado em `loadThreads`); nunca bloqueia se não houver login.
+- `newThread` agora envia `model`/`approvalPolicy`/`sandbox` ao `thread/start`.
+- Testes: `ConfigSync` (mapeia tudo, ignora vazio/não-string, config vazia).
 
 ## Limitações conhecidas (honestas)
 

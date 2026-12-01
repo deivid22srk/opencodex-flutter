@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import '../core/codex/codex_client.dart';
 import '../core/codex/turn_state_machine.dart';
 import '../core/codex/wire_types.dart';
+import '../core/config/app_settings.dart';
 import '../core/openai_compat/openai_agent.dart';
 import '../core/runtime/runtime_config.dart';
 import 'providers.dart';
@@ -168,6 +169,44 @@ String? findOptimisticMatch(List<ChatEntry> entries, ChatEntry rendered) {
 String normalizeForMatch(String text) =>
     text.trim().replaceAll(RegExp(r'\s+'), ' ');
 
+/// Extracts the model/effort/approval/sandbox fields from a `config/read`
+/// payload, ignoring missing or non-string values. Pure (no Flutter), so the
+/// mapping rules are unit tested; the controller applies the result.
+class ConfigSync {
+  const ConfigSync({
+    this.model,
+    this.effort,
+    this.approvalPolicy,
+    this.sandboxMode,
+  });
+
+  factory ConfigSync.fromConfig(Map<String, dynamic> config) {
+    String? str(String key) {
+      final Object? raw = config[key];
+      if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+      return null;
+    }
+
+    return ConfigSync(
+      model: str('model'),
+      effort: str('model_reasoning_effort'),
+      approvalPolicy: str('approval_policy'),
+      sandboxMode: str('sandbox_mode'),
+    );
+  }
+
+  final String? model;
+  final String? effort;
+  final String? approvalPolicy;
+  final String? sandboxMode;
+
+  bool get isEmpty =>
+      model == null &&
+      effort == null &&
+      approvalPolicy == null &&
+      sandboxMode == null;
+}
+
 class SessionController extends Notifier<SessionState> {
   final TurnStateMachine _machine = TurnStateMachine();
   final Uuid _uuid = const Uuid();
@@ -177,6 +216,9 @@ class SessionController extends Notifier<SessionState> {
   final Map<String, String> _pendingOptimistic = <String, String>{};
   StreamSubscription<UiEvent>? _sub;
   CodexClient? _client;
+
+  /// Whether the server config has already been merged into local settings.
+  bool _configSynced = false;
 
   @override
   SessionState build() {
@@ -213,8 +255,38 @@ class SessionController extends Notifier<SessionState> {
     try {
       final List<ThreadSummary> threads = await client.listThreads();
       state = state.copyWith(threads: threads, clearError: true);
+      // Pull the server's config once per app session so the UI matches the
+      // real config.toml (model/effort/approval/sandbox).
+      if (!_configSynced) {
+        _configSynced = true;
+        await syncConfigFromServer();
+      }
     } catch (e) {
       state = state.copyWith(lastError: 'thread/list falhou: $e');
+    }
+  }
+
+  /// Pulls `config/read` once after connecting and applies the server's
+  /// model/effort/approval/sandbox to the local settings, so the UI reflects
+  /// the actual `config.toml` instead of hard-coded defaults (CLI parity).
+  Future<void> syncConfigFromServer() async {
+    final CodexClient? client = await _ensureClient();
+    if (client == null) return;
+    try {
+      final Map<String, dynamic> config = await client.configRead();
+      final ConfigSync sync = ConfigSync.fromConfig(config);
+      if (sync.isEmpty) return;
+      final AppSettings settings = ref.read(settingsProvider);
+      if (sync.model != null) settings.defaultModel = sync.model!;
+      if (sync.effort != null) settings.reasoningEffort = sync.effort!;
+      if (sync.approvalPolicy != null) {
+        settings.approvalPolicy = sync.approvalPolicy!;
+      }
+      if (sync.sandboxMode != null) settings.sandboxMode = sync.sandboxMode!;
+      ref.read(settingsProvider.notifier).state = settings;
+    } catch (e) {
+      // config/read can fail before login; never block the UI for it.
+      _log.d('config/read sync skipped: $e');
     }
   }
 
@@ -229,7 +301,13 @@ class SessionController extends Notifier<SessionState> {
       entries: <ChatEntry>[],
     );
     try {
-      final String id = await client.newThread(cwd);
+      final AppSettings settings = ref.read(settingsProvider);
+      final String id = await client.newThread(
+        cwd,
+        model: settings.defaultModel,
+        approvalPolicy: settings.approvalPolicy,
+        sandbox: settings.sandboxMode,
+      );
       _machine.selectThread(id);
       state = state.copyWith(
         activeThreadId: id,

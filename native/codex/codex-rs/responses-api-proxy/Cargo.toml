@@ -33,6 +33,10 @@ tokio = { workspace = true, features = ["rt", "time", "net"] }
 url = { workspace = true }
 zeroize = { workspace = true, features = ["serde"] }
 
+# OPENCODEX (removido): o base do workspace já é default-features=false.
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { workspace = true, default-features = false, features = ["charset", "http2", "cookies", "blocking", "json", "rustls-tls"] }
+
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 tracing = { workspace = true }

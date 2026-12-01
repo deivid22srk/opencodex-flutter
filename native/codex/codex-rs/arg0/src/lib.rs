@@ -77,6 +77,8 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
     }
 
     let argv1 = args.next().unwrap_or_default();
+    // OPENCODEX: despacho MXC só em Windows (mxc-sdk/openssl não existe no Android).
+    #[cfg(windows)]
     if argv1 == codex_sandboxing::CODEX_WINDOWS_MXC_ARG1 {
         codex_sandboxing::run_windows_mxc_main();
     }

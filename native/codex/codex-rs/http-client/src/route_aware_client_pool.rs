@@ -114,10 +114,11 @@ impl RouteAwareRequestError {
         }
         let mut source: Option<&(dyn std::error::Error + 'static)> = Some(self);
         while let Some(error) = source {
-            // OPENCODEX: sem native-tls/OpenSSL no Android — só rustls.
-            #[cfg(target_os = "android")]
+            // OPENCODEX: TLS = rustls; o fallback nativo existe só com a
+            // feature codex-native-tls-fallback (desktop com OpenSSL).
+            #[cfg(not(feature = "codex-native-tls-fallback"))]
             let is_tls_error = error.downcast_ref::<rustls::Error>().is_some();
-            #[cfg(not(target_os = "android"))]
+            #[cfg(feature = "codex-native-tls-fallback")]
             let is_tls_error = error.downcast_ref::<rustls::Error>().is_some()
                 || error.downcast_ref::<native_tls::Error>().is_some();
             if is_tls_error {
@@ -622,8 +623,9 @@ impl RouteAwareClientPool {
 mod tests;
 
 #[cfg(test)]
-// OPENCODEX: os testes de fallback TLS usam native-tls (sem OpenSSL no Android).
-#[cfg(all(test, not(target_os = "android")))]
+// OPENCODEX: os testes de fallback TLS exigem a feature nativa (reqwest
+// rodando com native-tls); com rustls-only eles não se aplicam.
+#[cfg(all(test, feature = "codex-native-tls-fallback"))]
 #[path = "route_aware_tls_fallback_tests.rs"]
 mod tls_fallback_tests;
 

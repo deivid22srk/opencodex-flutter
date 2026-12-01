@@ -481,7 +481,10 @@ regex = "1.12.3"
 regex-automata = { version = "0.4.13", default-features = false, features = ["std", "syntax", "unicode", "nfa-pikevm"] }
 regex-lite = "0.1.8"
 regex-syntax = "0.8.8"
-reqwest = { version = "0.12", features = ["cookies"] }
+# OPENCODEX: default-features=false remove o native-tls/OpenSSL (inexistente
+# no Android). TLS = rustls nos consumidores; o fallback nativo de desktop
+# (http-client) fica atrás da feature opcional codex-native-tls-fallback.
+reqwest = { version = "0.12", default-features = false, features = ["charset", "http2", "cookies"] }
 rmcp = { git = "https://github.com/modelcontextprotocol/rust-sdk", rev = "b11a40d889e022087d7f2b8cd23aa28e19ceaf5b", version = "=3.6.0", default-features = false }
 runfiles = { git = "https://github.com/dzbarsky/rules_rust", rev = "b56cbaa8465e74127f1ea216f813cd377295ad81" }
 rustix = { version = "1.1.4", features = ["net"] }

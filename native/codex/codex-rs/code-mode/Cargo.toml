@@ -31,6 +31,10 @@ tower = { version = "0.5.3", features = ["util"] }
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 
+# OPENCODEX (removido): o base do workspace já é default-features=false.
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { workspace = true, default-features = false, features = ["charset", "http2", "cookies", "stream"] }
+
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }

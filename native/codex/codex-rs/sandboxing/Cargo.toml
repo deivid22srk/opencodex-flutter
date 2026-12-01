@@ -14,7 +14,6 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-codex-mxc-sandbox = { workspace = true }
 codex-network-proxy = { workspace = true }
 codex-protocol = { workspace = true }
 codex-uds = { workspace = true }
@@ -33,6 +32,10 @@ which = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 codex-otel = { workspace = true }
 codex-utils-home-dir = { workspace = true }
+# OPENCODEX: o sandbox MXC é funcionalidade Windows-only; como o mxc-sdk
+# puxa native-tls/OpenSSL (inexistente no Android), a dependência fica
+# restrita a alvos Windows.
+codex-mxc-sandbox = { workspace = true }
 
 [dev-dependencies]
 anyhow = { workspace = true }

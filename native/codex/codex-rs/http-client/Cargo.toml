@@ -42,13 +42,15 @@ windows-sys = { workspace = true, features = [
     "Win32_Networking_WinHttp",
 ] }
 
+native-tls = { version = "0.2", optional = true }
+
 [lints]
 workspace = true
 
-# OPENCODEX: native-tls exige OpenSSL no Android (inexistente); o fallback
-# TLS alternativo só existe em desktop. No Android usamos apenas rustls.
-[target.'cfg(not(target_os = "android"))'.dependencies]
-native-tls = "0.2"
+# OPENCODEX: fallback TLS nativo (OpenSSL/Schannel) atrás de feature —
+# no Android o TLS é rustls-only (sem OpenSSL no NDK).
+[features]
+codex-native-tls-fallback = ["dep:native-tls"]
 
 [dev-dependencies]
 codex-utils-cargo-bin = { workspace = true }

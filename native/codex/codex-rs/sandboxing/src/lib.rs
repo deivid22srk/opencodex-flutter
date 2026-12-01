@@ -12,6 +12,8 @@ mod spawn;
 mod terminal_queries;
 mod violation;
 mod windows;
+// OPENCODEX: MXC é Windows-only (mxc-sdk puxa native-tls/OpenSSL).
+#[cfg(windows)]
 mod windows_mxc;
 
 #[cfg(target_os = "linux")]
@@ -22,9 +24,25 @@ pub use bwrap::find_pre_sandbox_executable_in_path;
 pub use bwrap::find_system_bwrap_in_path;
 #[cfg(target_os = "linux")]
 pub use bwrap::system_bwrap_warning;
+// OPENCODEX: re-exports do MXC só existem em Windows.
+#[cfg(windows)]
 pub use codex_mxc_sandbox::CODEX_WINDOWS_MXC_ARG1;
+#[cfg(windows)]
 pub use codex_mxc_sandbox::is_available as windows_mxc_available;
+#[cfg(windows)]
 pub use codex_mxc_sandbox::run_main as run_windows_mxc_main;
+// OPENCODEX: stub neutro para alvos não-Windows (o arg0 não despacha MXC fora
+// do Windows; o valor nunca casa com argv real).
+#[cfg(not(windows))]
+pub const CODEX_WINDOWS_MXC_ARG1: &str = "--__codex-windows-mxc";
+#[cfg(not(windows))]
+pub fn windows_mxc_available() -> bool {
+    false
+}
+#[cfg(not(windows))]
+pub fn run_windows_mxc_main() {
+    // inacessível fora do Windows: o arg0 só despacha sob cfg(windows)
+}
 pub use codex_protocol::permissions::compatibility_sandbox_policy_for_permission_profile;
 pub use codex_windows_sandbox::WindowsSandboxProxySettingsMode;
 pub use denial::is_likely_executor_managed_sandbox_denied;

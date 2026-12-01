@@ -68,7 +68,8 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao salvar: $e')));
+            .showSnackBar(SnackBar(content: Text(_strings.saveFailed)));
+        Logger().d('models_tab save: $e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

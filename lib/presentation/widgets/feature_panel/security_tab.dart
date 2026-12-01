@@ -60,17 +60,17 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
     }
   }
 
+  // Strings resolved from the didChangeDependencies cache (no context after
+  // async gaps).
   String? get _riskWarning {
     if (_approval == 'never' && _sandbox == 'danger-full-access') {
-      return 'Aprovações desativadas + acesso total: o agente executa qualquer '
-          'comando sem confirmar. Use só se souber o que está fazendo.';
+      return _strings.riskFullFull;
     }
     if (_approval == 'never') {
-      return 'Aprovações desativadas: nenhum comando pedirá confirmação.';
+      return _strings.riskOffFull;
     }
     if (_sandbox != null && _sandbox != 'danger-full-access') {
-      return 'O sandbox "$_sandbox" não funciona sob proot/Android — não cria '
-          'isolamento real. A barreira real é a aprovação na UI.';
+      return _strings.sandboxWarning(_sandbox!);
     }
     return null;
   }
@@ -85,7 +85,8 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao salvar: $e')));
+            .showSnackBar(SnackBar(content: Text(_strings.saveFailed)));
+        Logger().d('security_tab save: $e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -102,7 +103,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
       padding: const EdgeInsets.all(OcSpace.lg),
       children: <Widget>[
         Text(
-          'Aprovação (approval_policy)',
+          _strings.approvalLabel,
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: OcSpace.sm),
@@ -121,8 +122,8 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
                   title: Text(a),
                   subtitle: Text(
                     a == 'on-request'
-                        ? 'Perguntar antes de comandos e alterações'
-                        : 'Nunca perguntar (risco)',
+                        ? _strings.approvalOnRequestHint
+                        : _strings.approvalNeverHint,
                     style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: c.textSecondary),
                   ),
@@ -132,7 +133,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
         ),
         const SizedBox(height: OcSpace.lg),
         Text(
-          'Sandbox (sandbox_mode)',
+          _strings.sandboxLabel,
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: OcSpace.sm),
@@ -151,8 +152,8 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
                   title: Text(m),
                   subtitle: Text(
                     m == 'danger-full-access'
-                        ? 'Acesso total (recomendado sob proot — a UI aprova tudo)'
-                        : 'Sem isolamento real no Android',
+                        ? _strings.riskFull
+                        : _strings.sandboxNoIsolation,
                     style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: c.textSecondary),
                   ),

@@ -56,16 +56,16 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Renomear'),
+        title: Text(_strings.rename),
         content: TextField(controller: ctrl, autofocus: true),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar'),
+            child: Text(_strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Salvar'),
+            child: Text(_strings.save),
           ),
         ],
       ),
@@ -90,7 +90,7 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
       final String newId = await client.fork(t.id);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Conversa bifurcada')));
+            .showSnackBar(SnackBar(content: Text(_strings.threadForked)));
       }
       await _open(ThreadSummary(id: newId, name: t.title, preview: null));
     } catch (e) {
@@ -118,19 +118,19 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Apagar conversa?'),
-        content: Text('"${t.title}" será apagada no app-server.'),
+        title: Text(_strings.deleteThreadQuestion),
+        content: Text(_strings.panelDeleteThreadBody(t.title)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(_strings.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Apagar'),
+            child: Text(_strings.delete),
           ),
         ],
       ),
@@ -181,9 +181,9 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
             onTap: () => _open(t),
             trailing: PopupMenuButton<String>(
               itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'rename',
-                  child: Text('Renomear'),
+                  child: Text(context.s.rename),
                 ),
                 PopupMenuItem<String>(
                   value: 'fork',

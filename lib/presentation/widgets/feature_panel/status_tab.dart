@@ -45,7 +45,8 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'config/read: $e');
+      Logger().d('config/read: $e');
+      setState(() => _error = _strings.panelLoadError);
     }
   }
 
@@ -66,7 +67,7 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
     }
 
     final String model =
-        (_config!['model'] as String?) ?? 'padrão do config.toml';
+        (_config!['model'] as String?) ?? _strings.configDefault;
     final String effort =
         (_config!['model_reasoning_effort'] as String?) ?? '—';
     final String approval = (_config!['approval_policy'] as String?) ?? '—';
@@ -75,11 +76,14 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
     return ListView(
       padding: const EdgeInsets.all(OcSpace.lg),
       children: <Widget>[
-        Text('Sessão', style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          _strings.sessionLabel,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         const SizedBox(height: OcSpace.sm),
-        _kv('Modelo · esforço', '$model · $effort', c),
-        _kv('Aprovação', approval, c),
-        _kv('Sandbox', sandbox, c),
+        _kv(_strings.model, '$model · $effort', c),
+        _kv(_strings.approvalPolicy, approval, c),
+        _kv(_strings.sandboxMode, sandbox, c),
         if (sandbox != 'danger-full-access')
           _kv('Aviso', 'sandbox sem efeito sob proot', c),
         const SizedBox(height: OcSpace.lg),
@@ -102,7 +106,7 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '${_usedPercent!.toStringAsFixed(0)}% da janela atual',
+                      '${_usedPercent!.toStringAsFixed(0)} ${_strings.windowUsage}',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: OcSpace.sm),

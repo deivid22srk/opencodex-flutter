@@ -83,7 +83,8 @@ class _ComposerState extends State<Composer> {
   }
 
   Future<void> _onChanged() async {
-    if (mounted) setState(() {});
+    // No full rebuild per keystroke (OC-051): the TextField keeps its own
+    // state; setState is only needed when mention/slash UI toggles below.
     final String text = _ctrl.text;
     // Detect a trailing "@path query" mention segment.
     final RegExpMatch? m = RegExp(r'@([^\s@]*)$').firstMatch(text);
@@ -96,9 +97,11 @@ class _ComposerState extends State<Composer> {
         setState(() => _mentionResults = results.take(8).toList());
       }
     } else {
-      _mentionQuery = null;
-      _mentionResults = const <String>[];
-      if (mounted) setState(() {});
+      if (_mentionQuery != null || _mentionResults.isNotEmpty) {
+        _mentionQuery = null;
+        _mentionResults = const <String>[];
+        if (mounted) setState(() {});
+      }
     }
   }
 

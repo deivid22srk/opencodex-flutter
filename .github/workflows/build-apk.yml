@@ -42,6 +42,15 @@ jobs:
       - name: Test
         run: flutter test
 
+      - name: Golden freshness (stale capture fails the build)
+        run: |
+          flutter test --update-goldens test/goldens/ui_screenshots_test.dart
+          git diff --exit-code --stat test/goldens/output/ || {
+            echo "::error::Golden(s) stale — run 'flutter test --update-goldens test/goldens/ui_screenshots_test.dart' locally and commit the PNGs"
+            git diff --name-only test/goldens/output/
+            exit 1
+          }
+
       - name: Build APK (release, split per ABI)
         run: flutter build apk --release --split-per-abi
 

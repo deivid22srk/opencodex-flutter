@@ -590,7 +590,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 'approval_policy': policy,
                 'sandbox_mode': sandbox,
               });
-            } catch (_) {}
+            } catch (e) {
+              // Applied locally; surface the server-write failure (OC-031).
+              Logger().d('configBatchWrite policy: $e');
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.s.configWriteFailed)),
+                );
+              }
+            }
           }
         },
       ),

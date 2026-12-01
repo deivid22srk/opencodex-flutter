@@ -14,6 +14,7 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
   List<String>? _results;
   Timer? _debounce;
   bool _searching = false;
+  bool _searchError = false;
 
   @override
   void initState() {
@@ -49,9 +50,12 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
       });
     } catch (e) {
       if (!mounted) return;
+      // Distinguish "no results" from "search failed" (OC-031/CR-18).
+      Logger().d('fuzzyFileSearch: $e');
       setState(() {
         _results = const <String>[];
         _searching = false;
+        _searchError = true;
       });
     }
   }
@@ -80,7 +84,7 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
           child: TextField(
             controller: _query,
             decoration: InputDecoration(
-              hintText: 'Buscar arquivo no workspace…',
+              hintText: context.s.searchWorkspaceHint,
               prefixIcon: const Icon(Icons.search_rounded, size: 18),
               isDense: true,
             ),
@@ -89,6 +93,11 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
         Expanded(
           child: _searching && _results == null
               ? const Center(child: CircularProgressIndicator())
+              : _searchError
+              ? _PanelError(
+                  message: context.s.panelLoadError,
+                  onRetry: () => _search(_query.text),
+                )
               : (_results?.isEmpty ?? true)
               ? _Empty(context.s.noFilesFound)
               : ListView.builder(

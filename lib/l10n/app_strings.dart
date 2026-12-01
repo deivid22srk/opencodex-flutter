@@ -131,6 +131,26 @@ class AppStrings {
   String get noThreads => get('noThreads');
   String get configWriteFailed => get('configWriteFailed');
   String get showMore => get('showMore');
+  String get threadForked => get('threadForked');
+  String get deleteThreadQuestion => get('deleteThreadQuestion');
+  String get sessionLabel => get('sessionLabel');
+  String get approvalLabel => get('approvalLabel');
+  String get sandboxLabel => get('sandboxLabel');
+  String sandboxWarning(String mode) =>
+      (get('sandboxWarning')).replaceAll('%s', mode);
+  String get riskOff => get('riskOff');
+  String get riskOffFull => get('riskOffFull');
+  String get riskFull => get('riskFull');
+  String get riskFullFull => get('riskFullFull');
+  String get configDefault => get('configDefault');
+  String get windowUsage => get('windowUsage');
+  String get searchWorkspaceHint => get('searchWorkspaceHint');
+  String get saveFailed => get('saveFailed');
+  String get approvalOnRequestHint => get('approvalOnRequestHint');
+  String get approvalNeverHint => get('approvalNeverHint');
+  String get sandboxNoIsolation => get('sandboxNoIsolation');
+  String panelDeleteThreadBody(String name) =>
+      (get('panelDeleteThreadBody')).replaceAll('%s', '"$name"');
   String get showLess => get('showLess');
   String get apiKeyEmpty => get('apiKeyEmpty');
   String get noFilesFound => get('noFilesFound');
@@ -328,6 +348,24 @@ class AppStrings {
     'noThreads': 'Nenhuma conversa ainda no app-server.',
     'configWriteFailed': 'Modelo aplicado localmente, mas o app-server não confirmou o config.toml.',
     'showMore': 'Ver saída',
+    'threadForked': 'Conversa bifurcada',
+    'deleteThreadQuestion': 'Apagar conversa?',
+    'sessionLabel': 'Sessão',
+    'approvalLabel': 'Aprovação (approval_policy)',
+    'sandboxLabel': 'Sandbox (sandbox_mode)',
+    'sandboxWarning': 'O sandbox "%s" não funciona sob proot/Android — não cria isolamento real.',
+    'riskOff': 'Aprovações desativadas: nenhum comando pedirá confirmação.',
+    'riskOffFull':
+        'Aprovações desativadas + acesso total: o agente executa qualquer comando '
+        'sem pedir confirmação.',
+    'riskFull': 'Acesso total (recomendado sob proot — a UI aprova tudo)',
+    'riskFullFull':
+        'Acesso total + aprovações desativadas: execução sem barreiras.',
+    'configDefault': 'padrão do config.toml',
+    'windowUsage': '% da janela atual',
+    'searchWorkspaceHint': 'Buscar arquivo no workspace…',
+    'saveFailed': 'Falha ao salvar.',
+    'panelDeleteThreadBody': '%s será apagada no app-server.',
     'showLess': 'Recolher',
     'apiKeyEmpty': 'Informe a chave antes de continuar.',
     'noFilesFound': 'Nenhum arquivo encontrado.',
@@ -532,6 +570,29 @@ class AppStrings {
     'noThreads': 'No threads in the app-server yet.',
     'configWriteFailed': 'Model applied locally, but the app-server did not confirm config.toml.',
     'showMore': 'Show output',
+    'threadForked': 'Thread forked',
+    'deleteThreadQuestion': 'Delete thread?',
+    'sessionLabel': 'Session',
+    'approvalLabel': 'Approvals (approval_policy)',
+    'sandboxLabel': 'Sandbox (sandbox_mode)',
+    'sandboxWarning':
+        'Sandbox "%s" has no effect under proot/Android — it provides no '
+        'real isolation. The real barrier is UI approval.',
+    'approvalOnRequestHint': 'Ask before commands and changes',
+    'approvalNeverHint': 'Never ask (risky)',
+    'sandboxNoIsolation': 'No real isolation on Android',
+    'riskOff': 'Approvals off: no command will ask for confirmation.',
+    'riskOffFull':
+        'Approvals off + full access: the agent runs any command without '
+        'asking.',
+    'riskFull': 'Full access (recommended under proot — the UI approves all)',
+    'riskFullFull':
+        'Full access + approvals off: execution without guardrails.',
+    'configDefault': 'config.toml default',
+    'windowUsage': '% of current window',
+    'searchWorkspaceHint': 'Search a workspace file…',
+    'saveFailed': 'Failed to save.',
+    'panelDeleteThreadBody': '%s will be deleted from the app-server.',
     'showLess': 'Collapse',
     'apiKeyEmpty': 'Enter the key before continuing.',
     'noFilesFound': 'No files found.',

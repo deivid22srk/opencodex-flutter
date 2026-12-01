@@ -79,6 +79,14 @@ jobs:
           cargo clippy --lib --no-deps -j 4 -- -D warnings
           cargo test --lib -j 4
 
+      - name: Rust tests do fork (ocx_debian + transporte in-memory)
+        working-directory: native/codex/codex-rs
+        env:
+          CARGO_INCREMENTAL: '0'
+        run: |
+          cargo test -p codex-core --lib ocx_debian -j 4
+          cargo test -p codex-app-server-transport --lib in_memory -j 4
+
       - name: Build libcodex_mobile.so (aarch64 + x86_64)
         working-directory: native/codex_mobile
         env:

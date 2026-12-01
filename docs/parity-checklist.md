@@ -88,7 +88,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Notificações de fim de turno | ✅/🟡 | Toggle + `flutter_local_notifications` (POST_NOTIFICATIONS); sem foreground service — tarefas em segundo plano podem ser mortas pelo sistema. |
 | Compartilhar/exportar conversa | ✅ | Botão no AppBar do chat → `exportConversationMarkdown` (transcrição Markdown de usuário/agente/raciocínio/comando/diff) → share sheet via `share_plus`. |
 | Atalhos de teclado (tablet/desktop) | ✅ | Composer com `CallbackShortcuts`: Ctrl/Cmd+K foca, Ctrl/Cmd+Enter envia, Esc interrompe o turno. Tabela pura em `ComposerShortcut` (testada) + Enter envia pelo IME. |
-| Estados vazio/erro/carregamento | ✅ | `EmptyState`, banners de erro com retry, spinners/skeleton na timeline. |
+| Estados vazio/erro/carregamento | ✅ | `EmptyState`, banners de erro com retry, spinners na timeline e `SkeletonThreadList` (shimmer) na Home enquanto o `thread/list` inicial carrega. |
 | Acessibilidade (rótulos/semântica) | ✅/🟡 | Todos os `IconButton` têm `tooltip` (rótulo para leitor de tela); `CommandCard` e `DiffView` expõem `Semantics` com descrição. Alvos de toque ≥ 48dp na maioria dos controles; auditoria de contraste do tema claro fica no backlog. |
 | Onboarding | ✅ | 3 passos (boas-vindas → setup do ambiente → chave) + instalação retomável. |
 

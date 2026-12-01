@@ -251,8 +251,15 @@ class SessionController extends Notifier<SessionState> {
   // ---------- Lifecycle ----------
 
   Future<void> loadThreads() async {
+    // Mark busy only when there is nothing to show yet, so the Home shows the
+    // skeleton on first load and a refresh doesn't blank an existing list.
+    final bool showSkeleton = state.threads.isEmpty;
+    if (showSkeleton) state = state.copyWith(busy: true);
     final CodexClient? client = await _ensureClient();
-    if (client == null) return;
+    if (client == null) {
+      if (showSkeleton) state = state.copyWith(busy: false);
+      return;
+    }
     try {
       final List<ThreadSummary> threads = await client.listThreads();
       state = state.copyWith(threads: threads, clearError: true);
@@ -264,6 +271,8 @@ class SessionController extends Notifier<SessionState> {
       }
     } catch (e) {
       state = state.copyWith(lastError: 'thread/list falhou: $e');
+    } finally {
+      if (showSkeleton) state = state.copyWith(busy: false);
     }
   }
 

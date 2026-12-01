@@ -117,7 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   },
                 ),
               ),
-            if (filtered.isEmpty)
+            if (filtered.isEmpty && !session.busy)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
@@ -132,6 +132,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onPressed: () => _newThread(context, ref),
                   ),
                 ),
+              )
+            else if (filtered.isEmpty && session.busy)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 320, child: SkeletonThreadList()),
               )
             else
               SliverList.builder(

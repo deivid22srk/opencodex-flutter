@@ -130,6 +130,15 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
   instruções.
 - Testes: `test/review_target_test.dart`.
 
+### Ciclo 9 — 2026-12-01 (skeleton de carregamento na Home)
+
+**Estado de carregamento (era 🟡)**
+- `SkeletonThreadList` (shimmer, `Semantics` "Carregando conversas") em
+  `common.dart`.
+- Home mostra o skeleton enquanto o `thread/list` inicial carrega (vazio +
+  `busy`) em vez de piscar o empty state; `loadThreads` marca `busy` só no
+  primeiro carregamento (refresh não apaga a lista).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

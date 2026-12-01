@@ -270,3 +270,88 @@ class ThreadTile extends StatelessWidget {
     );
   }
 }
+
+/// Shimmering placeholder rows shown while the thread list loads, so the Home
+/// never flashes an empty state before the first `thread/list` returns.
+class SkeletonThreadList extends StatefulWidget {
+  const SkeletonThreadList({super.key, this.rows = 6});
+  final int rows;
+
+  @override
+  State<SkeletonThreadList> createState() => _SkeletonThreadListState();
+}
+
+class _SkeletonThreadListState extends State<SkeletonThreadList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final OcColors c = context.oc;
+    return Semantics(
+      label: 'Carregando conversas',
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (BuildContext context, Widget? child) {
+          final double alpha = 0.25 + 0.35 * _ctrl.value;
+          return ListView.builder(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: OcSpace.sm),
+            itemCount: widget.rows,
+            itemBuilder: (BuildContext context, int index) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: c.surfaceHigh.withValues(alpha: alpha),
+                      borderRadius: BorderRadius.circular(OcRadius.sm),
+                    ),
+                  ),
+                  const SizedBox(width: OcSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Container(
+                          height: 12,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: c.surfaceHigh.withValues(alpha: alpha),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FractionallySizedBox(
+                          widthFactor: 0.4,
+                          child: Container(
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: c.surfaceHigh.withValues(alpha: alpha),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

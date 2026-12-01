@@ -16,7 +16,6 @@ import '../../core/config/app_settings.dart';
 import '../../core/config/conversation_export.dart';
 import '../../core/codex/wire_types.dart';
 import '../../core/openai_compat/unified_diff.dart';
-import '../../core/runtime/runtime_config.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../l10n/app_strings.dart';

@@ -17,7 +17,6 @@ import '../core/codex/turn_state_machine.dart';
 import '../core/codex/wire_types.dart';
 import '../core/config/app_settings.dart';
 import '../core/openai_compat/openai_agent.dart';
-import '../core/runtime/runtime_config.dart';
 import 'providers.dart';
 
 final Logger _log = Logger(

@@ -11,7 +11,6 @@ import '../../application/providers.dart';
 import '../../application/session_controller.dart';
 import '../../core/codex/codex_client.dart';
 import '../../core/codex/wire_types.dart';
-import '../../core/runtime/runtime_config.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../l10n/app_strings.dart';

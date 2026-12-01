@@ -196,12 +196,15 @@ class CustomizeRepository {
     }
   }
 
-  Future<void> searchPlugins(String term) async {
+  Future<void> searchPlugins(String term, {int? sequence}) async {
     final String query = term.trim();
+    final int requestSequence = sequence ?? _searchSequence + 1;
+    _searchSequence = requestSequence;
     if (query.isEmpty) {
       searchResults = <CustomizePlugin>[];
       return;
     }
+    searchResults = <CustomizePlugin>[];
     final Object? result = await client.request(
       'plugin/search',
       <String, dynamic>{

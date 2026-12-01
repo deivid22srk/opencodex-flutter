@@ -75,7 +75,8 @@ jobs:
         run: |
           rustup default 1.99.1
           cargo fmt --check
-          cargo clippy --lib -j 4 -- -D warnings
+          # --no-deps: lints só na crate ponte (o vendor tem warnings próprios)
+          cargo clippy --lib --no-deps -j 4 -- -D warnings
           cargo test --lib -j 4
 
       - name: Build libcodex_mobile.so (aarch64 + x86_64)

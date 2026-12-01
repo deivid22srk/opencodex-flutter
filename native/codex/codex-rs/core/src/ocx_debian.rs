@@ -267,13 +267,23 @@ mod ocx_debian_tests {
                 "/root/workspace"
             ]
         );
-        // env -i contém defaults e a var do tool, sem TMPDIR host
-        let envs = &guest[1..guest.len() - 2];
+        // env -i contém defaults e a var do tool, sem TMPDIR host.
+        // Estrutural: posições relativas a /usr/bin/env e ao programa.
+        let env_idx = guest
+            .iter()
+            .position(|a| a == "/usr/bin/env")
+            .expect("env -i no argv");
+        let program_idx = guest
+            .iter()
+            .position(|a| a == "/bin/bash")
+            .expect("programa no argv");
+        let envs = &guest[env_idx + 2..program_idx];
         assert!(envs.iter().any(|e| e == "MY_TOOL_VAR=1"));
         assert!(envs.iter().any(|e| e == "HOME=/root"));
         assert!(!envs.iter().any(|e| e.starts_with("TMPDIR=/data/app/tmp")));
-        assert_eq!(guest[guest.len() - 2], "/bin/bash");
-        assert_eq!(guest[guest.len() - 1], "ls /root/workspace");
+        assert_eq!(guest[env_idx + 1], "-i");
+        assert_eq!(guest[program_idx + 1], "-lc");
+        assert_eq!(guest[program_idx + 2], "ls /root/workspace");
         assert_eq!(cwd, rootfs);
         std::fs::remove_dir_all(&rootfs).ok();
     }

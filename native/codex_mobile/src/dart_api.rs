@@ -26,11 +26,14 @@ pub const INIT_VERSION_MISMATCH: i32 = -1;
 /// Inicializa a API DL do Dart exatamente uma vez (thread-safe).
 ///
 /// `data` é o ponteiro recebido do Dart via `NativeApi.initializeApiDLData`.
-pub fn initialize_api_dl(data: *mut c_void) -> Result<(), i32> {
+///
+/// # Safety
+/// `data` precisa ser o ponteiro válido `NativeApi.initializeApiDLData`
+/// fornecido pelo Dart (contrato da FFI do embedder).
+pub unsafe fn initialize_api_dl(data: *mut c_void) -> Result<(), i32> {
     static INIT: OnceLock<Result<(), i32>> = OnceLock::new();
+    // SAFETY: ver contrato acima; o shim valida a versão major.
     let result = INIT.get_or_init(|| {
-        // SAFETY: `data` é fornecido pelo Dart (NativeApi.initializeApiDLData)
-        // e é válido durante a vida do embedder; o shim valida a versão.
         let code = unsafe { Dart_InitializeApiDL(data) };
         if code == INIT_OK {
             POST_READY.store(true, Ordering::Release);
@@ -39,7 +42,7 @@ pub fn initialize_api_dl(data: *mut c_void) -> Result<(), i32> {
             Err(code)
         }
     });
-    result.clone()
+    *result
 }
 
 /// Guarda: só chamamos os ponteiros `*_DL` depois de um init bem-sucedido —

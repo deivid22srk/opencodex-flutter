@@ -96,11 +96,11 @@ fn ocx_init_inner(config_json: *const c_char, port: i64, api_dl: *mut std::os::r
     if port <= 0 {
         return OCX_ERR_BAD_ARGS;
     }
-    let Ok(api) = dart_api::initialize_api_dl(api_dl) else {
+    // SAFETY: api_dl é o ponteiro NativeApi.initializeApiDLData do Dart.
+    if unsafe { dart_api::initialize_api_dl(api_dl) }.is_err() {
         tracing::error!("Dart API DL versão incompatível");
         return OCX_ERR_BAD_ARGS;
-    };
-    let _ = api;
+    }
 
     let Ok(config) = unsafe { cstr(config_json) }.and_then(|raw| {
         serde_json::from_str::<crate::config::OcInitConfig>(raw).map_err(|_| OCX_ERR_BAD_ARGS)

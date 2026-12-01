@@ -1,0 +1,5 @@
+[toolchain]
+# Mesma toolchain fixada do workspace vendorizado (../codex/codex-rs/rust-toolchain.toml)
+# para que a resolução/compilação das crates vendorizadas seja idêntica à do upstream.
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]

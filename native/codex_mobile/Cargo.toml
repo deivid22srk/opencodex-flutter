@@ -1,0 +1,85 @@
+# OPENCODEX: crate ponte Dart ⇄ Codex (embutido in-process).
+#
+# Depende do Codex vendorizado (../codex/codex-rs) e expõe uma API C mínima
+# (ffi.rs). O esquema das mensagens é o protocolo JSONL do app-server — só o
+# transporte muda (canais de memória + Dart_Port), ver docs/ARCHITECTURE.md.
+#
+# IMPORTANTE: os patches abaixo são uma cópia fiel do [patch.crates-io] do
+# workspace vendorizado (../codex/codex-rs/Cargo.toml). Um crate externo NÃO
+# herda patches de workspaces dos quais depende — sem esta cópia, sqlx/
+# tokio-tungstenite/tungstenite/crossterm resolveriam do crates.io puro e
+# divergiriam do fork upstream.
+
+[package]
+name = "codex-mobile"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "libcodex_mobile.so — Codex app-server embutido in-process para o OpenCodex Flutter (FFI + streaming)"
+
+[lib]
+name = "codex_mobile"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+codex-app-server = { path = "../codex/codex-rs/app-server" }
+codex-app-server-protocol = { path = "../codex/codex-rs/app-server-protocol" }
+codex-app-server-transport = { path = "../codex/codex-rs/app-server-transport" }
+codex-arg0 = { path = "../codex/codex-rs/arg0" }
+codex-config = { path = "../codex/codex-rs/config" }
+codex-protocol = { path = "../codex/codex-rs/protocol" }
+codex-utils-cli = { path = "../codex/codex-rs/utils/cli" }
+codex-websocket-auth = { path = "../codex/codex-rs/websocket-auth" }
+# OPENCODEX: pins necessários — a família rama 0.3.0-alpha.4 (puxada por
+# codex-network-proxy) só compila coerente com TODOS os irmãos na mesma
+# versão alpha; sem os pins, cargo resolve alguns rama-* para a 0.3.0
+# estável (APIs mudadas) e quebra. O workspace upstream não sofre disso
+# porque o Cargo.lock dele fixa o alpha.
+rama-core = "=0.3.0-alpha.4"
+rama-dns = "=0.3.0-alpha.4"
+rama-error = "=0.3.0-alpha.4"
+rama-http = "=0.3.0-alpha.4"
+rama-http-backend = "=0.3.0-alpha.4"
+rama-http-core = "=0.3.0-alpha.4"
+rama-http-headers = "=0.3.0-alpha.4"
+rama-http-types = "=0.3.0-alpha.4"
+rama-macros = "=0.3.0-alpha.4"
+rama-net = "=0.3.0-alpha.4"
+rama-socks5 = "=0.3.0-alpha.4"
+rama-tcp = "=0.3.0-alpha.4"
+rama-tls-rustls = "=0.3.0-alpha.4"
+rama-udp = "=0.3.0-alpha.4"
+rama-unix = "=0.3.0-alpha.4"
+rama-utils = "=0.3.0-alpha.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_log-sys = "0.2"
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Espelho do [patch.crates-io] do workspace vendorizado — ver comentário acima.
+# crossterm NÃO é espelhado: só é usado pela TUI (fora do grafo do app-server);
+# se um dia entrar, adicionar a mesma linha do workspace vendorizado.
+[patch.crates-io]
+sqlx-core = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c7f1ed1d39bb31678e3b726878c" }
+sqlx-sqlite = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c7f1ed1d39bb31678e3b726878c" }
+tokio-tungstenite = { git = "https://github.com/openai-oss-forks/tokio-tungstenite", rev = "7a920470d62138955446b64220c7609e46ad770e" }
+tungstenite = { git = "https://github.com/openai-oss-forks/tungstenite-rs", rev = "e19950ef7828cb311e6d51a6bedcebf0192e055c" }
+
+# Profiles aplicam-se porque esta crate é a raiz do workspace dela.
+# panic = "unwind" é proposital: o catch_unwind na fronteira FFI é a guarda
+# contra panics do Codex; "abort" anularia essa proteção (ADR-004).
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

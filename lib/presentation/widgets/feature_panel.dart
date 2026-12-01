@@ -100,6 +100,7 @@ class _FeaturePanelState extends ConsumerState<FeaturePanel>
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Fechar',
                         icon: const Icon(Icons.close_rounded, size: 20),
                         onPressed: () => Navigator.of(context).pop(),
                       ),

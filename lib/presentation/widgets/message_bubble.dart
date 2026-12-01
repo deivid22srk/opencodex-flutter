@@ -293,79 +293,94 @@ class _CommandCardState extends State<CommandCard> {
         ? c.info
         : (exit != null && exit != 0 ? c.danger : c.success);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: c.codeBackground,
-        borderRadius: BorderRadius.circular(OcRadius.md),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: OcSpace.md,
-              vertical: 8,
-            ),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.border)),
-              color: c.surface.withValues(alpha: 0.4),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.terminal_rounded, size: 14, color: statusColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.entry.text,
-                    style: OcType.monoChip(
-                      brightness: c.brightness,
-                      size: 12,
-                      color: c.textPrimary,
+    return Semantics(
+      label:
+          'Comando: ${widget.entry.text}. '
+          '${running ? 'em execução' : 'exit ${exit ?? '—'}'}',
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: c.codeBackground,
+          borderRadius: BorderRadius.circular(OcRadius.md),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: OcSpace.md,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.border)),
+                color: c.surface.withValues(alpha: 0.4),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.terminal_rounded, size: 14, color: statusColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.entry.text,
+                      style: OcType.monoChip(
+                        brightness: c.brightness,
+                        size: 12,
+                        color: c.textPrimary,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(width: 8),
+                  _StatusPill(
+                    label: running ? '•••' : 'exit ${exit ?? '—'}',
+                    color: statusColor,
+                  ),
+                ],
+              ),
+            ),
+            if (widget.entry.output != null && widget.entry.output!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  OcSpace.md,
+                  8,
+                  OcSpace.md,
+                  4,
+                ),
+                child: InkWell(
+                  onTap: () => setState(() => _showOutput = !_showOutput),
+                  child: Text(
+                    _showOutput
+                        ? (widget.entry.output!)
+                        : (widget.entry.output!.length > 160
+                              ? '${widget.entry.output!.substring(0, 160)}…'
+                              : widget.entry.output!),
+                    style: OcType.mono(
+                      brightness: c.brightness,
+                      size: 11.5,
+                      color: c.textSecondary,
+                    ),
+                    maxLines: _showOutput ? 24 : 3,
+                    overflow: TextOverflow.fade,
                   ),
                 ),
-                const SizedBox(width: 8),
-                _StatusPill(
-                  label: running ? '•••' : 'exit ${exit ?? '—'}',
-                  color: statusColor,
+              ),
+            if (widget.entry.durationMs != null && widget.entry.durationMs! > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  OcSpace.md,
+                  0,
+                  OcSpace.md,
+                  8,
                 ),
-              ],
-            ),
-          ),
-          if (widget.entry.output != null && widget.entry.output!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(OcSpace.md, 8, OcSpace.md, 4),
-              child: InkWell(
-                onTap: () => setState(() => _showOutput = !_showOutput),
                 child: Text(
-                  _showOutput
-                      ? (widget.entry.output!)
-                      : (widget.entry.output!.length > 160
-                            ? '${widget.entry.output!.substring(0, 160)}…'
-                            : widget.entry.output!),
-                  style: OcType.mono(
-                    brightness: c.brightness,
-                    size: 11.5,
-                    color: c.textSecondary,
-                  ),
-                  maxLines: _showOutput ? 24 : 3,
-                  overflow: TextOverflow.fade,
+                  '${(widget.entry.durationMs! / 1000).toStringAsFixed(1)} s',
+                  style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
-            ),
-          if (widget.entry.durationMs != null && widget.entry.durationMs! > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(OcSpace.md, 0, OcSpace.md, 8),
-              child: Text(
-                '${(widget.entry.durationMs! / 1000).toStringAsFixed(1)} s',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

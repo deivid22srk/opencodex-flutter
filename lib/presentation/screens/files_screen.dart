@@ -116,6 +116,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                     style: OcType.monoChip(brightness: c.brightness, size: 13),
                   ),
                   leading: IconButton(
+                    tooltip: 'Voltar',
                     icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: () => setState(() => _openFile = null),
                   ),
@@ -145,6 +146,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                     ),
                     const Spacer(),
                     IconButton(
+                      tooltip: 'Recarregar',
                       icon: const Icon(Icons.refresh_rounded),
                       onPressed: () {
                         setState(() => _loading = true);

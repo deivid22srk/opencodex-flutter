@@ -110,6 +110,15 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
 - Composer envolto em `CallbackShortcuts` com `SingleActivator`.
 - Testes: `test/composer_shortcuts_test.dart`.
 
+### Ciclo 7 — 2026-12-01 (acessibilidade)
+
+**Rótulos e semântica**
+- 5 `IconButton` sem tooltip receberam rótulo (voltar, recarregar, remover
+  servidor, abrir menu, fechar) — leitor de tela lê a ação.
+- `CommandCard` e `DiffView` agora expõem `Semantics` com descrição
+  (comando/status e “diferenças em N arquivos”).
+- Alvos de toque ≥48dp e contraste do tema claro ficam no backlog (P2).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

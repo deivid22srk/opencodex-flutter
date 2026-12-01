@@ -49,48 +49,52 @@ class _DiffViewState extends State<DiffView> {
         ),
       );
     }
-    return Column(
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            SegmentedButton<DiffMode>(
-              segments: const <ButtonSegment<DiffMode>>[
-                ButtonSegment<DiffMode>(
-                  value: DiffMode.unified,
-                  icon: Icon(Icons.view_stream_rounded, size: 16),
-                  label: Text('Unificado'),
-                ),
-                ButtonSegment<DiffMode>(
-                  value: DiffMode.sideBySide,
-                  icon: Icon(Icons.splitscreen_rounded, size: 16),
-                  label: Text('Lado a lado'),
-                ),
-              ],
-              selected: <DiffMode>{_mode},
-              onSelectionChanged: (Set<DiffMode> s) =>
-                  setState(() => _mode = s.first),
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            ),
-          ],
-        ),
-        const SizedBox(height: OcSpace.sm),
-        for (final FileDiff d in widget.diffs)
-          _FileDiffCard(
-            diff: d,
-            mode: _mode,
-            collapsed: _collapsed.contains(d.displayPath),
-            onToggle: () => setState(() {
-              if (_collapsed.contains(d.displayPath)) {
-                _collapsed.remove(d.displayPath);
-              } else {
-                _collapsed.add(d.displayPath);
-              }
-            }),
-            onAccept: widget.onAcceptFile,
-            onReject: widget.onRejectFile,
-            readOnly: widget.readOnly,
+    return Semantics(
+      container: true,
+      label: 'Diferenças em ${widget.diffs.length} arquivo(s)',
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              SegmentedButton<DiffMode>(
+                segments: const <ButtonSegment<DiffMode>>[
+                  ButtonSegment<DiffMode>(
+                    value: DiffMode.unified,
+                    icon: Icon(Icons.view_stream_rounded, size: 16),
+                    label: Text('Unificado'),
+                  ),
+                  ButtonSegment<DiffMode>(
+                    value: DiffMode.sideBySide,
+                    icon: Icon(Icons.splitscreen_rounded, size: 16),
+                    label: Text('Lado a lado'),
+                  ),
+                ],
+                selected: <DiffMode>{_mode},
+                onSelectionChanged: (Set<DiffMode> s) =>
+                    setState(() => _mode = s.first),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              ),
+            ],
           ),
-      ],
+          const SizedBox(height: OcSpace.sm),
+          for (final FileDiff d in widget.diffs)
+            _FileDiffCard(
+              diff: d,
+              mode: _mode,
+              collapsed: _collapsed.contains(d.displayPath),
+              onToggle: () => setState(() {
+                if (_collapsed.contains(d.displayPath)) {
+                  _collapsed.remove(d.displayPath);
+                } else {
+                  _collapsed.add(d.displayPath);
+                }
+              }),
+              onAccept: widget.onAcceptFile,
+              onReject: widget.onRejectFile,
+              readOnly: widget.readOnly,
+            ),
+        ],
+      ),
     );
   }
 }

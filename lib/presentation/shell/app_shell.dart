@@ -100,6 +100,7 @@ class AppShell extends StatelessWidget {
           ),
           leading: Builder(
             builder: (BuildContext ctx) => IconButton(
+              tooltip: 'Abrir menu',
               icon: const Icon(Icons.menu_rounded),
               onPressed: () => Scaffold.of(ctx).openDrawer(),
             ),

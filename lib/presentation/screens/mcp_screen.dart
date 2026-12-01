@@ -100,6 +100,7 @@ class McpScreen extends ConsumerWidget {
                               .toggleServer(server.id, v),
                         ),
                         IconButton(
+                          tooltip: 'Remover servidor',
                           icon: Icon(
                             Icons.delete_outline_rounded,
                             size: 18,

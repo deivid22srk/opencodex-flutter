@@ -86,6 +86,10 @@ Objetivo: fechar duas lacunas de paridade documentadas na matriz (`docs/parity-c
 - Testes: `test/config_export_test.dart` (round-trip, sem segredos, merge,
   comentários, vazio).
 
+**Build**: run do 283527d falhou no Analyze (`file_picker` 13.x não tem
+`withData`/`PlatformFile.bytes`); corrigido no commit 31a1300 (lê o .toml
+do `path`).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

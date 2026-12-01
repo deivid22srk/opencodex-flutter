@@ -66,22 +66,22 @@ class AppSettingsToml {
       final String key = line.substring(0, eq).trim();
       final String value = _unquote(line.substring(eq + 1).trim());
       if (value.isEmpty) continue;
-      switch (section) {
-        case null:
-          switch (key) {
-            case 'model':
-              model = value;
-            case 'model_reasoning_effort':
-              effort = value;
-            case 'approval_policy':
-              approval = value;
-            case 'sandbox_mode':
-              sandbox = value;
-            case 'web_search':
-              webSearch = value == 'true';
-          }
-        default:
-          providers[section!]![key] = value;
+      final String? key0 = section;
+      if (key0 == null) {
+        switch (key) {
+          case 'model':
+            model = value;
+          case 'model_reasoning_effort':
+            effort = value;
+          case 'approval_policy':
+            approval = value;
+          case 'sandbox_mode':
+            sandbox = value;
+          case 'web_search':
+            webSearch = value == 'true';
+        }
+      } else {
+        providers[key0]![key] = value;
       }
     }
 

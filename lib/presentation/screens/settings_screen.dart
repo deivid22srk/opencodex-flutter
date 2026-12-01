@@ -224,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'Token (GITHUB_TOKEN do ambiente)',
                 icon: Icons.account_circle_outlined,
                 subtitle: settings.githubToken != null
-                    ? 'configurado'
+                    ? 'configurado · reinicie o ambiente para aplicar'
                     : 'não configurado',
                 onTap: () => _editSecret('GitHub token'),
               ),

@@ -264,8 +264,14 @@ Map<String, String> defaultChildEnvironment({
     ...gpuEnvironment(turnipIcd: turnipIcd),
     if (providerKey != null && providerKey.isNotEmpty)
       OcRuntimeConfig.providerKeyEnv: providerKey,
-    if (githubToken != null && githubToken.isNotEmpty)
+    if (githubToken != null && githubToken.isNotEmpty) ...<String, String>{
       'GITHUB_TOKEN': githubToken,
+      // Let ordinary `git push https://github.com/...` use the secure token
+      // injected into this process. Only disclose it to github.com requests.
+      'GIT_CONFIG_COUNT': '1',
+      'GIT_CONFIG_KEY_0': 'credential.helper',
+      'GIT_CONFIG_VALUE_0': r'!f() { host=; while IFS= read -r line; do case "$line" in host=*) host=${line#host=};; esac; done; if [ "$host" = github.com ] && [ -n "$GITHUB_TOKEN" ]; then printf "%s\n" username=x-access-token "password=$GITHUB_TOKEN"; fi; }; f',
+    },
   };
 }
 

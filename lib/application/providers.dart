@@ -237,6 +237,9 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     }
 
     final AppSettings settings = ref.read(settingsProvider);
+    if (settings.githubToken != null && settings.githubToken!.isNotEmpty) {
+      await _ensureGitInstalled(base, healer);
+    }
     final ProotTransport transport = ProotTransport(
       base,
       childEnvironment: defaultChildEnvironment(
@@ -285,6 +288,85 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
       ),
     );
     return client;
+  }
+
+  Future<void> _ensureGitInstalled(
+    Directory base,
+    RootfsInstaller installer,
+  ) async {
+    if (File('${installer.rootfs.path}/usr/bin/git').existsSync()) return;
+
+    final File proot = installer.prootBinary;
+    if (!proot.existsSync() || !installer.prootLoader.existsSync()) {
+      throw StateError('PRoot não encontrado para instalar o Git.');
+    }
+    final Directory prootTmp = Directory('${base.path}/proot-tmp');
+    if (!prootTmp.existsSync()) await prootTmp.create(recursive: true);
+    final List<String> command = <String>[
+      proot.path,
+      '--kill-on-exit',
+      '--link2symlink',
+      '-0',
+      '-r',
+      installer.rootfs.path,
+      '-b',
+      '/dev',
+      '-b',
+      '/proc',
+      '-b',
+      '/sys',
+      '-w',
+      '/root/workspace',
+      '/usr/bin/env',
+      '-i',
+      'HOME=/root',
+      'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+      'LANG=C.UTF-8',
+      'DEBIAN_FRONTEND=noninteractive',
+      '/bin/sh',
+      '-c',
+      'apt-get update && apt-get install -y --no-install-recommends git',
+    ];
+    void appendLog(String line) {
+      final RuntimeState? current = state.value;
+      if (current == null || line.trim().isEmpty) return;
+      final List<String> logs = <String>[...current.logs, line.trim()];
+      if (logs.length > 500) logs.removeRange(0, logs.length - 500);
+      state = AsyncData(current.copyWith(logs: logs));
+    }
+
+    appendLog('GitHub: instalando Git no ambiente Debian…');
+    await RuntimeForegroundService.start();
+    try {
+      final Process process = await Process.start(
+        command.first,
+        command.sublist(1),
+        workingDirectory: base.path,
+        environment: <String, String>{
+          'PROOT_LOADER': installer.prootLoader.path,
+          'PROOT_TMP_DIR': prootTmp.path,
+          'PROOT_NO_SECCOMP': '1',
+        },
+        runInShell: false,
+      );
+      final Future<void> stdout = process.stdout
+          .transform(const Utf8Decoder())
+          .transform(const LineSplitter())
+          .forEach(appendLog);
+      final Future<void> stderr = process.stderr
+          .transform(const Utf8Decoder())
+          .transform(const LineSplitter())
+          .forEach(appendLog);
+      final int code = await process.exitCode;
+      await Future.wait<void>(<Future<void>>[stdout, stderr]);
+      if (code != 0 ||
+          !File('${installer.rootfs.path}/usr/bin/git').existsSync()) {
+        throw StateError('Instalação do Git falhou (código $code).');
+      }
+      appendLog('Git instalado; autenticação HTTPS usa o token do ambiente.');
+    } finally {
+      await RuntimeForegroundService.stop();
+    }
   }
 
   Future<void> stop() async {

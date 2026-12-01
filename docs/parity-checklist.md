@@ -53,7 +53,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Visualizador de diff (unificado/lado a lado) | ✅ | `DiffView` com parse próprio de unified diff, badges novo/apagado, +/- por hunk. |
 | Aceitar/rejeitar por arquivo/trecho | 🟡 | No transporte compat, `apply_patch` pede aprovação por patch; no runtime, a aprovação é a do app-server (por ação, não por trecho). |
 | Aplicação de patches (`apply`) | ✅ | Aplicador próprio de unified diff (parser + applyHunks) testado; usado no compat e exibido nos cards. |
-| Integração Git | 🟡 | Sem binário git no rootfs-mínimo para a UI; `/review` cobre revisão de mudanças; device flow GitHub + `GITHUB_TOKEN` no env do runtime (login/repos em Settings). Undo local do agente fica para v0.2. |
+| Integração Git | 🟡 | Git é instalado no primeiro arranque do runtime com token configurado; `GITHUB_TOKEN` fica no ambiente filho e autentica remotos HTTPS de `github.com`. O token deve ser cadastrado em Settings > GitHub e o runtime reiniciado após alterações. |
 | Terminal integrado | ✅ | Aba Terminal com comandos, stdout/stderr, exit code, duração, cópia. |
 | Modo de revisão | ✅ | `/review` → `review/start`. |
 

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'presentation/screens/chat_screen.dart';
 import 'presentation/screens/customize_screen.dart';
+import 'presentation/screens/features_screen.dart';
 import 'presentation/screens/files_screen.dart';
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/mcp_screen.dart';
@@ -27,6 +28,7 @@ class Routes {
   static const String x11 = '/x11';
   static const String settings = '/settings';
   static const String customize = '/customize';
+  static const String features = '/features';
 }
 
 GoRouter buildRouter({bool onboarded = true}) {
@@ -61,6 +63,10 @@ GoRouter buildRouter({bool onboarded = true}) {
           GoRoute(
             path: Routes.customize,
             builder: (_, _) => const CustomizeScreen(),
+          ),
+          GoRoute(
+            path: Routes.features,
+            builder: (_, _) => const FeaturesScreen(),
           ),
         ],
       ),

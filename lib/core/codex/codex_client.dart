@@ -427,6 +427,24 @@ class CodexClient {
     return '$workspaceRoot/$safe';
   }
 
+  // ---------- Experimental features (CLI `codex features list`) ----------
+
+  /// Lists process-wide experimental features and their enablement state.
+  Future<List<ExperimentalFeature>> listFeatures({String? threadId}) async {
+    final Object? result = await call(
+      'experimentalFeature/list',
+      <String, dynamic>{if (threadId != null) 'threadId': threadId},
+    );
+    return extractFeatures(result as Map<String, dynamic>);
+  }
+
+  /// Enables/disables a named feature for this app-server process.
+  Future<void> setFeatureEnabled(String name, bool enabled) async {
+    await call('experimentalFeature/enablement/set', <String, dynamic>{
+      'enablement': <String, bool>{name: enabled},
+    });
+  }
+
   Future<void> delete(String id) =>
       call('thread/delete', <String, dynamic>{'threadId': id}).then((_) {});
 

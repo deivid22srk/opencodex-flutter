@@ -6,8 +6,8 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 (5) performance/qualidade.
 
 ## P0 — correção imediata
-- (vazio) Observar o resultado do CI do Ciclo 1; se falhar, corrigir antes de
-  qualquer item novo.
+- (vazio) Todos os builds em main verdes no Analyze/Test; o único failure
+  (b7253c3) foi rede (download do Kotlin) e foi revalidado no build seguinte.
 
 ## P1 — paridade com o Codex CLI
 - [ ] **Perfis múltiplos** (`profiles` do config.toml) com troca rápida.
@@ -46,3 +46,4 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] Busca full-text no histórico com `thread/search` + snippets (Ciclo 10).
 - [x] Workspace/projetos: subpastas do workspace, criar projeto e iniciar
   conversas no `cwd` do projeto (Ciclo 11).
+- [x] Painel de features experimentais (`features list` + toggle) (Ciclo 12).

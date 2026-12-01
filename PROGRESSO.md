@@ -164,6 +164,17 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
   novo projeto (com sanitização do nome).
 - Testes: `test/workspace_test.dart` (slug, traversal, vazio, hífens).
 
+### Ciclo 12 — 2026-12-01 (features experimentais)
+
+**Painel de features (paridade `codex features list` / `--enable`/`--disable`)**
+- `ExperimentalFeature` + `extractFeatures` (puros/testáveis) em `wire_types`.
+- `CodexClient.listFeatures` (`experimentalFeature/list`) e
+  `setFeatureEnabled` (`experimentalFeature/enablement/set`).
+- `FeaturesController`/`featuresProvider` (lista + toggle otimista).
+- Tela `FeaturesScreen` (rota `/features`, item no menu) com switch por
+  feature, estágio/descrição e recarregar.
+- Testes: `test/features_test.dart`.
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

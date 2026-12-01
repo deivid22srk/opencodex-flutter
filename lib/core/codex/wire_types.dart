@@ -498,6 +498,51 @@ class TokenUsageEvent extends UiEvent {
   final TokenUsage usage;
 }
 
+/// One `experimentalFeature/list` entry (parity with `codex features list`).
+class ExperimentalFeature {
+  ExperimentalFeature({
+    required this.name,
+    required this.enabled,
+    this.defaultEnabled = false,
+    this.stage = '',
+    this.displayName,
+    this.description,
+  });
+
+  factory ExperimentalFeature.fromJson(Map<String, dynamic> json) =>
+      ExperimentalFeature(
+        name: json['name'] as String? ?? '',
+        enabled: json['enabled'] == true,
+        defaultEnabled: json['defaultEnabled'] == true,
+        stage: json['stage'] as String? ?? '',
+        displayName: json['displayName'] as String?,
+        description: json['description'] as String?,
+      );
+
+  final String name;
+  bool enabled;
+  final bool defaultEnabled;
+  final String stage;
+  final String? displayName;
+  final String? description;
+
+  /// Label for the UI: display name when present, else the raw key.
+  String get label => (displayName != null && displayName!.trim().isNotEmpty)
+      ? displayName!
+      : name;
+}
+
+/// Parses `experimentalFeature/list` (`{data:[...]}`) into models, skipping
+/// entries without a stable name.
+List<ExperimentalFeature> extractFeatures(Map<String, dynamic> root) {
+  final List<dynamic> data = root['data'] as List<dynamic>? ?? const [];
+  return data
+      .whereType<Map<String, dynamic>>()
+      .map(ExperimentalFeature.fromJson)
+      .where((ExperimentalFeature f) => f.name.isNotEmpty)
+      .toList(growable: false);
+}
+
 /// One `thread/search` hit: the matched thread plus a text snippet.
 class ThreadSearchHit {
   ThreadSearchHit({required this.thread, this.snippet = ''});

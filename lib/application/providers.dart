@@ -754,6 +754,79 @@ final AsyncNotifierProvider<VenvController, VenvState> venvProvider =
     AsyncNotifierProvider<VenvController, VenvState>(VenvController.new);
 
 // ---------------------------------------------------------------------------
+// Experimental features (CLI `codex features list`)
+// ---------------------------------------------------------------------------
+
+class FeaturesState {
+  const FeaturesState({
+    this.features = const <ExperimentalFeature>[],
+    this.busy = false,
+    this.error,
+  });
+  final List<ExperimentalFeature> features;
+  final bool busy;
+  final String? error;
+}
+
+class FeaturesController extends AsyncNotifier<FeaturesState> {
+  @override
+  Future<FeaturesState> build() async => const FeaturesState();
+
+  Future<void> load() async {
+    final RuntimeController runtime = ref.read(runtimeProvider.notifier);
+    final CodexClient? client = runtime.client;
+    if (client == null || !client.connected) {
+      state = const AsyncData(
+        FeaturesState(error: 'Ligue o ambiente para ver as features'),
+      );
+      return;
+    }
+    state = const AsyncData(FeaturesState(busy: true));
+    try {
+      final List<ExperimentalFeature> features = await client.listFeatures();
+      features.sort(
+        (ExperimentalFeature a, ExperimentalFeature b) =>
+            a.name.compareTo(b.name),
+      );
+      state = AsyncData(FeaturesState(features: features));
+    } catch (e) {
+      state = AsyncData(
+        FeaturesState(error: 'experimentalFeature/list falhou: $e'),
+      );
+    }
+  }
+
+  Future<void> toggle(String name, bool enabled) async {
+    final CodexClient? client = ref.read(runtimeProvider.notifier).client;
+    if (client == null) return;
+    final FeaturesState current = state.value ?? const FeaturesState();
+    // Optimistic update.
+    final List<ExperimentalFeature> next = current.features.map((
+      ExperimentalFeature f,
+    ) {
+      if (f.name == name) f.enabled = enabled;
+      return f;
+    }).toList();
+    state = AsyncData(FeaturesState(features: next));
+    try {
+      await client.setFeatureEnabled(name, enabled);
+    } catch (e) {
+      state = AsyncData(
+        FeaturesState(
+          features: current.features,
+          error: 'Falha ao alternar $name: $e',
+        ),
+      );
+    }
+  }
+}
+
+final AsyncNotifierProvider<FeaturesController, FeaturesState>
+featuresProvider = AsyncNotifierProvider<FeaturesController, FeaturesState>(
+  FeaturesController.new,
+);
+
+// ---------------------------------------------------------------------------
 // Derived appearance
 // ---------------------------------------------------------------------------
 

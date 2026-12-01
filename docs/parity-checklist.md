@@ -72,6 +72,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Contador de tokens e custo | ✅/🟡 | `account/rateLimits/read` para uso percentual (ChatGPT); uso de tokens por thread via `thread/tokenUsage/updated` → chip no composer + `/status`. Custo monetário ainda não é reportado pelo 0.172. |
 | `/compact` | ✅ | `thread/compact/start`. |
 | Pesquisa na web | 🟡 | Toggle em Settings (ferramenta opcional quando o modelo/provedor suporta); não há método dedicado no 0.172. |
+| Features experimentais | ✅ | Tela `/features` (`experimentalFeature/list` + `enablement/set`) com descrição/estágio e toggle por feature — paridade com `codex features list`/`--enable`/`--disable`. |
 
 ## Ambiente virtual (da branch)
 

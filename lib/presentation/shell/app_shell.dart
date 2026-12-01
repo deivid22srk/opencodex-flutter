@@ -23,6 +23,7 @@ class AppShell extends StatelessWidget {
     _Dest('/mcp', Icons.extension_rounded),
     _Dest('/settings', Icons.settings_outlined),
     _Dest('/customize', Icons.tune_rounded),
+    _Dest('/features', Icons.science_outlined),
   ];
 
   @override
@@ -47,6 +48,7 @@ class AppShell extends StatelessWidget {
       _RailItem(context.s.mcp, Icons.extension_rounded),
       _RailItem(context.s.settings, Icons.settings_outlined),
       _RailItem('Customize', Icons.tune_rounded),
+      _RailItem('Features', Icons.science_outlined),
     ];
 
     if (compact) {

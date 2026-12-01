@@ -84,7 +84,13 @@ pub(crate) async fn spawn_child_async(request: SpawnChildRequest<'_>) -> std::io
         }
     };
     #[cfg(not(target_os = "android"))]
-    let (program, args, arg0, cwd, env) = (program, args, arg0, cwd.as_path().to_path_buf(), env);
+    let (program, args, arg0, cwd, env) = (
+        program,
+        args,
+        arg0.map(str::to_string),
+        cwd.as_path().to_path_buf(),
+        env,
+    );
 
     // Both command arguments and environment variables can contain credentials.
     trace!(

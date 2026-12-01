@@ -632,9 +632,7 @@ impl SandboxManager {
             // OPENCODEX: fora do Windows, WindowsMxc não tem executor — erro
             // honesto em vez de compilar mxc-sdk/openssl.
             #[cfg(not(windows))]
-            SandboxType::WindowsMxc => Err(SandboxTransformError::WindowsMxcPreparation(
-                "native MXC is only available on Windows".into(),
-            )),
+            SandboxType::WindowsMxc => &mut UnavailableMxc,
             #[cfg(not(windows))]
             SandboxType::WindowsRestrictedToken => {
                 prepare_native_sandbox(&mut exec, managed_mitm_ca_trust_bundle_path.as_ref())?;

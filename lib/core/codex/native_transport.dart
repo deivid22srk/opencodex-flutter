@@ -21,7 +21,6 @@ import 'process_transport.dart';
 /// Códigos de retorno da libcodex_mobile.so (espelham src/ffi.rs).
 const int _ocxOk = 0;
 const int _ocxErrBadArgs = -1;
-const int _ocxErrPanic = -2;
 const int _ocxErrState = -3;
 const int _ocxErrSend = -4;
 
@@ -54,9 +53,8 @@ class NativeTransport implements ProcessTransport {
     required String? providerKey,
     required String? githubToken,
   }) async {
-    final ffi.DynamicLibrary lib;
     try {
-      lib = ffi.DynamicLibrary.open('libcodex_mobile.so');
+      ffi.DynamicLibrary.open('libcodex_mobile.so');
     } catch (e) {
       throw NativeTransportException(
         _ocxErrBadArgs,

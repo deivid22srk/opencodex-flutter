@@ -175,6 +175,23 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
   feature, estágio/descrição e recarregar.
 - Testes: `test/features_test.dart`.
 
+### Correções de CI (transversais)
+- `ProcessTransport.exitSummary` faltando no fake de teste → implementado.
+- `file_picker` 13.x: sem `withData`/`PlatformFile.bytes` → ler do `path`.
+- `config_export.dart`: `section!` redundante (warning fatal) → refeito.
+- Imports `runtime_config.dart` não usados após migrar para o workspace ativo
+  (Ciclo 11) → removidos. **Lição:** o CI trata warning como erro, então ao
+  trocar uma constante por um campo, remover o import que ficou sem uso.
+- Build `b7253c3` falhou só por rede (download do Kotlin do GitHub); o código
+  compila e empacotou no build seguinte (`b871b4d` verde).
+
+### Ciclo 13 — 2026-12-01 (performance da timeline)
+
+**Repaint isolado**
+- Cada item da timeline em `RepaintBoundary` com `ValueKey(entry.id)`: o cursor
+  animado do streaming não repinta a lista inteira a cada frame; itens fora da
+  tela já não são construídos (`ListView.builder`).
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

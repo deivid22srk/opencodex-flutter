@@ -21,8 +21,8 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [ ] `flutter analyze` sem infos residuais (migração `material_ui`).
 
 ## P3 — performance
-- [ ] Virtualização já existe (`ListView.builder`); medir rebuilds do timeline
-  com turnos longos e memoizar `MessageBubble`.
+- [ ] Medir tempo de startup e uso de memória em sessão real (precisa de
+  aparelho).
 - [ ] Reduzir tamanho do APK (split por ABI já ativo; avaliar tree-shaking de
   fontes).
 
@@ -47,3 +47,4 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] Workspace/projetos: subpastas do workspace, criar projeto e iniciar
   conversas no `cwd` do projeto (Ciclo 11).
 - [x] Painel de features experimentais (`features list` + toggle) (Ciclo 12).
+- [x] RepaintBoundary por item na timeline (performance do streaming) (Ciclo 13).

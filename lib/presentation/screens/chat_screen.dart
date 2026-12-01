@@ -681,8 +681,12 @@ class _Timeline extends StatelessWidget {
         vertical: OcSpace.lg,
       ),
       itemCount: entries.length,
-      itemBuilder: (BuildContext context, int index) =>
-          MessageBubble(entry: entries[index]),
+      // RepaintBoundary isolates each bubble so the animated streaming cursor
+      // does not repaint the whole timeline on every frame.
+      itemBuilder: (BuildContext context, int index) => RepaintBoundary(
+        key: ValueKey<String>(entries[index].id),
+        child: MessageBubble(entry: entries[index]),
+      ),
     );
   }
 }

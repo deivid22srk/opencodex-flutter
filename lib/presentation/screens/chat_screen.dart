@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../application/providers.dart';
 import '../../application/session_controller.dart';
 import '../../core/codex/codex_client.dart';
 import '../../core/config/app_settings.dart';
+import '../../core/config/conversation_export.dart';
 import '../../core/codex/wire_types.dart';
 import '../../core/openai_compat/unified_diff.dart';
 import '../../core/runtime/runtime_config.dart';
@@ -182,6 +184,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   showFeaturePanel(context, composerController: _composerCtrl),
             ),
             IconButton(
+              tooltip: s.shareConversation,
+              icon: const Icon(Icons.ios_share_rounded, size: 20),
+              onPressed: _exportConversation,
+            ),
+            IconButton(
               tooltip: s.commandPalette,
               icon: const Icon(Icons.terminal_rounded, size: 20),
               onPressed: _showHelp,
@@ -326,6 +333,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+  }
+
+  /// Exports the current thread as Markdown through the OS share sheet.
+  Future<void> _exportConversation() async {
+    final SessionState session = ref.read(sessionProvider);
+    if (session.entries.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.s.emptyChatBody)));
+      return;
+    }
+    final String? activeId = session.activeThreadId;
+    final String title =
+        session.threads.where((t) => t.id == activeId).firstOrNull?.title ??
+        context.s.appName;
+    final String markdown = exportConversationMarkdown(
+      session.entries,
+      threadTitle: title,
+    );
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: markdown, subject: title),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Falha ao exportar: $e')));
+    }
   }
 
   /// Picks an image from the device and copies it into the rootfs workspace so

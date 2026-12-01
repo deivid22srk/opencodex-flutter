@@ -88,7 +88,18 @@ Objetivo: fechar duas lacunas de paridade documentadas na matriz (`docs/parity-c
 
 **Build**: run do 283527d falhou no Analyze (`file_picker` 13.x não tem
 `withData`/`PlatformFile.bytes`); corrigido no commit 31a1300 (lê o .toml
-do `path`).
+do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze ✅ / Test ✅.
+
+### Ciclo 5 — 2026-12-01 (exportar/compartilhar conversa)
+
+**Export de conversa (era 🟡)**
+- `lib/core/config/conversation_export.dart`: `exportConversationMarkdown`
+  (puro) converte o timeline em Markdown (usuário/agente/raciocínio/comando/
+  diff/notice; pula streaming e vazios).
+- Chat: botão de compartilhar no AppBar → `SharePlus.instance.share` (share
+  sheet do Android).
+- Testes: `test/conversation_export_test.dart` (todos os tipos, skip de
+  streaming, conversa vazia).
 
 ## Limitações conhecidas (honestas)
 

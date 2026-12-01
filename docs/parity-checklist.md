@@ -86,7 +86,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Recurso | Status | Como é feito |
 |---|---|---|
 | Notificações de fim de turno | ✅/🟡 | Toggle + `flutter_local_notifications` (POST_NOTIFICATIONS); sem foreground service — tarefas em segundo plano podem ser mortas pelo sistema. |
-| Compartilhar/exportar conversa | 🟡 | Estrutura pronta (`share_plus` no pubspec); botão de export em v0.2. |
+| Compartilhar/exportar conversa | ✅ | Botão no AppBar do chat → `exportConversationMarkdown` (transcrição Markdown de usuário/agente/raciocínio/comando/diff) → share sheet via `share_plus`. |
 | Atalhos de teclado (tablet/desktop) | 🟡 | Composer com IME actions e Enter envia; atalhos globais (Ctrl+K etc.) na v0.2. |
 | Estados vazio/erro/carregamento | ✅ | `EmptyState`, banners de erro com retry, spinners/skeleton na timeline. |
 | Onboarding | ✅ | 3 passos (boas-vindas → setup do ambiente → chave) + instalação retomável. |

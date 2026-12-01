@@ -23,7 +23,6 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [ ] Acessibilidade: rótulos semânticos nos cards de comando/diff, contraste
   AA no tema claro, alvos de toque ≥ 48dp nos chips.
 - [ ] Atalhos de teclado (tablet/desktop): Ctrl/Cmd+K, Ctrl+Enter, Esc.
-- [ ] Exportar/compartilhar conversa (share_plus) — estrutura pronta, falta botão.
 - [ ] Estados de carregamento com skeleton na Home e no painel de recursos.
 - [ ] `flutter analyze` sem infos residuais (migração `material_ui`).
 
@@ -45,3 +44,4 @@ o Codex CLI real (0.172.0). Ordem de prioridade do loop:
 - [x] `config/read` sincronizado ao abrir + modelo/aprovação/sandbox no
   `thread/start` (Ciclo 3).
 - [x] Import/export de config em TOML, sem segredos (Ciclo 4).
+- [x] Compartilhar/exportar conversa em Markdown (Ciclo 5).

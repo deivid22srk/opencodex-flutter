@@ -16,6 +16,13 @@ flutter test --update-goldens test/goldens/ui_screenshots_test.dart
 flutter test test/goldens/ui_screenshots_test.dart
 ```
 
+**Tolerância do comparador (documentada):** comparação pixel-exata não é portável
+entre sandbox e runner de CI (anti-aliasing de fonte difere). `test/flutter_test_config.dart`
+instala um comparador que ignora os 3 bits baixos de cada canal (ruído de AA) e aceita
+até **6%** de pixels diferentes — o que continua capturando regressões reais (widget
+sumido, cor trocada, layout deslocado), que tipicamente divergem em >10%. A guarda de
+**overflow de RenderFlex é 100% estrita** (qualquer exceção de layout falha o teste).
+
 O harness (`test/goldens/ui_screenshots_test.dart`) renderiza as principais superfícies em três fatores de forma:
 
 | Captura | Largura × altura | O quê valida |
@@ -28,8 +35,8 @@ O harness (`test/goldens/ui_screenshots_test.dart`) renderiza as principais supe
 | `runtime-411` | 411×900 | status card + estados |
 | `mcp-411` | 411×900 | loading/erro/vazio com AsyncValue |
 | `files-411` | 411×900 | estados de erro/vazio |
-| `composer-320` | 320×700 | composer + chips sem overflow |
-| `feature-panel-411` | 411×800 | sheet principal |
+| `composer-320` | 320×700 | composer + chips longos sem overflow |
+| `feature-panel-411` | 411×800 | sheet principal (estado offline) |
 
 Os PNGs das rodadas são copiados para `docs/ui-ux/screens/` (`before-*.png` / `after-*.png`) para comparação no PR.
 

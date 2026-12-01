@@ -150,27 +150,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   itemBuilder: (BuildContext ctx) =>
                                       <PopupMenuEntry<String>>[
                                         PopupMenuItem<String>(
+                                          height: 48,
                                           value: 'panel',
-                                          child: ListTile(
-                                            leading: const Icon(
-                                              Icons.tune_rounded,
-                                              size: 20,
-                                            ),
-                                            title: Text(
-                                              context.s.featurePanelTitle,
-                                            ),
+                                          child: Row(
+                                            children: <Widget>[
+                                              const Icon(
+                                                Icons.tune_rounded,
+                                                size: 20,
+                                              ),
+                                              const SizedBox(width: OcSpace.md),
+                                              Expanded(
+                                                child: Text(
+                                                  context.s.featurePanelTitle,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                         PopupMenuItem<String>(
+                                          height: 48,
                                           value: 'archive',
-                                          child: ListTile(
-                                            leading: const Icon(
-                                              Icons.archive_outlined,
-                                              size: 20,
-                                            ),
-                                            title: Text(
-                                              context.s.archivedThreads,
-                                            ),
+                                          child: Row(
+                                            children: <Widget>[
+                                              const Icon(
+                                                Icons.archive_outlined,
+                                                size: 20,
+                                              ),
+                                              const SizedBox(width: OcSpace.md),
+                                              Expanded(
+                                                child: Text(
+                                                  context.s.archivedThreads,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],

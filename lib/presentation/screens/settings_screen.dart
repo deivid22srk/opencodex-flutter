@@ -16,6 +16,7 @@ import '../../core/runtime/rootfs_installer.dart';
 import '../../core/runtime/runtime_manager.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
+import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
 import '../widgets/common.dart';
@@ -467,7 +468,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         content: SingleChildScrollView(
           child: SelectableText(
             toml,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            style: OcType.mono(brightness: context.oc.brightness, size: 12),
           ),
         ),
         actions: <Widget>[
@@ -617,16 +618,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? const Text(
                 'Nenhum provedor customizado. A chave externa é injetada via env OPENCODEX_PROVIDER_KEY no config.toml do runtime.',
               )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final ProviderConfig p in settings.externalProviders)
-                    ListTile(
-                      dense: true,
-                      title: Text(p.name),
-                      subtitle: Text('${p.baseUrl} · ${p.model}'),
-                    ),
-                ],
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final ProviderConfig p in settings.externalProviders)
+                      ListTile(
+                        dense: true,
+                        title: Text(p.name),
+                        subtitle: Text('${p.baseUrl} · ${p.model}'),
+                      ),
+                  ],
+                ),
               ),
         actions: <Widget>[
           TextButton(

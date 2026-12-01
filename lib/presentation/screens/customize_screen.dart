@@ -15,6 +15,7 @@ import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
+import '../widgets/oc_page_header.dart';
 
 class CustomizeScreen extends ConsumerStatefulWidget {
   const CustomizeScreen({super.key});
@@ -240,49 +241,16 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen>
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                OcSpace.lg,
-                OcSpace.lg,
-                OcSpace.lg,
-                OcSpace.sm,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colors.accentContainer,
-                      borderRadius: BorderRadius.circular(OcRadius.md),
-                    ),
-                    child: Icon(Icons.tune_rounded, color: colors.accent),
-                  ),
-                  const SizedBox(width: OcSpace.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Customize',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Plugins, skills e ferramentas do seu ambiente Codex',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Atualizar catálogo',
-                    onPressed: _busy ? null : _loadIfConnectedAndRefresh,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                ],
-              ),
+            OcPageHeader(
+              title: context.s.customizeTitle,
+              subtitle: context.s.customizeSubtitle,
+              actions: <Widget>[
+                IconButton(
+                  tooltip: context.s.reloadCatalog,
+                  onPressed: _busy ? null : _loadIfConnectedAndRefresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
             ),
             if (_error != null)
               Padding(

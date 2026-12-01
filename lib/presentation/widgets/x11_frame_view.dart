@@ -12,6 +12,8 @@ import 'dart:ui' as ui show Image, PixelFormat, decodeImageFromPixels;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../design_system/theme.dart';
+
 import '../../core/x11/rfb_protocol.dart';
 
 class X11FrameView extends StatefulWidget {
@@ -159,6 +161,9 @@ class _X11FrameViewState extends State<X11FrameView> {
               origin: _origin,
               frameWidth: widget.frame?.width ?? 0,
               frameHeight: widget.frame?.height ?? 0,
+              // Theme-derived (was hard-coded #070605) so the light theme
+              // paints the letterbox with the code background too.
+              background: context.oc.codeBackground,
             ),
           ),
         );
@@ -174,6 +179,7 @@ class _FramePainter extends CustomPainter {
     required this.origin,
     required this.frameWidth,
     required this.frameHeight,
+    required this.background,
   });
 
   final ui.Image? image;
@@ -181,13 +187,11 @@ class _FramePainter extends CustomPainter {
   final Offset origin;
   final int frameWidth;
   final int frameHeight;
+  final Color background;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF070605),
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = background);
     final ui.Image? current = image;
     if (current == null) return;
     final Rect src = Rect.fromLTWH(

@@ -19,6 +19,7 @@ import '../../design_system/oc_typography.dart';
 import '../../l10n/app_strings.dart';
 import '../../design_system/theme.dart';
 import '../widgets/code_block.dart';
+import '../widgets/oc_page_header.dart';
 
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
@@ -120,21 +121,21 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
     final Widget body;
     if (_openFile != null) {
+      // Lightweight header (not a nested AppBar: the shell already draws
+      // one in compact mode — OC-039).
       body = SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
-            AppBar(
-              title: Text(
-                _openFile!,
-                style: OcType.monoChip(brightness: c.brightness, size: 13),
-              ),
-              leading: IconButton(
-                tooltip: 'Voltar',
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => setState(() => _openFile = null),
-              ),
-              automaticallyImplyLeading: false,
+            OcPageHeader(
+              title: _openFile!,
+              actions: <Widget>[
+                IconButton(
+                  tooltip: 'Voltar',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => setState(() => _openFile = null),
+                ),
+              ],
             ),
             Expanded(
               child: Padding(
@@ -155,28 +156,15 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                OcSpace.lg,
-                OcSpace.lg,
-                OcSpace.lg,
-                OcSpace.sm,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      s.files,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: s.reload,
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: _load,
-                  ),
-                ],
-              ),
+            OcPageHeader(
+              title: s.files,
+              actions: <Widget>[
+                IconButton(
+                  tooltip: s.reload,
+                  icon: const Icon(Icons.refresh_rounded),
+                  onPressed: _load,
+                ),
+              ],
             ),
             if (_loading)
               const Expanded(

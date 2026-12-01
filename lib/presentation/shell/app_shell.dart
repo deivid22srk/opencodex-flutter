@@ -16,19 +16,22 @@ class AppShell extends StatelessWidget {
 
   final Widget child;
 
+  // Destination table: label/icon/path together (previously two parallel
+  // lists kept in sync by index, with 'Customize'/'Features' hard-coded).
   static const List<_Dest> _dests = <_Dest>[
-    _Dest('/', Icons.chat_bubble_outline_rounded),
-    _Dest('/runtime', Icons.memory_rounded),
-    _Dest('/files', Icons.folder_open_rounded),
-    _Dest('/mcp', Icons.extension_rounded),
-    _Dest('/settings', Icons.settings_outlined),
-    _Dest('/customize', Icons.tune_rounded),
-    _Dest('/features', Icons.science_outlined),
+    _Dest('/', Icons.chat_bubble_outline_rounded, labelKey: 'homeTitle'),
+    _Dest('/runtime', Icons.memory_rounded, labelKey: 'runtime'),
+    _Dest('/files', Icons.folder_open_rounded, labelKey: 'files'),
+    _Dest('/mcp', Icons.extension_rounded, labelKey: 'mcp'),
+    _Dest('/settings', Icons.settings_outlined, labelKey: 'settings'),
+    _Dest('/customize', Icons.tune_rounded, labelKey: 'customizeTitle'),
+    _Dest('/features', Icons.science_outlined, labelKey: 'featuresTitle'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
+    final AppStrings s = context.s;
     final String location = GoRouterState.of(context).matchedLocation;
     final bool compact = MediaQuery.sizeOf(context).width < 640;
 
@@ -41,15 +44,16 @@ class AppShell extends StatelessWidget {
         })
         .clamp(0, _dests.length - 1);
 
-    final List<_RailItem> items = <_RailItem>[
-      _RailItem(context.s.homeTitle, Icons.chat_bubble_outline_rounded),
-      _RailItem(context.s.runtime, Icons.memory_rounded),
-      _RailItem(context.s.files, Icons.folder_open_rounded),
-      _RailItem(context.s.mcp, Icons.extension_rounded),
-      _RailItem(context.s.settings, Icons.settings_outlined),
-      _RailItem('Customize', Icons.tune_rounded),
-      _RailItem('Features', Icons.science_outlined),
-    ];
+    String label(_Dest d) => switch (d.labelKey) {
+      'homeTitle' => s.homeTitle,
+      'runtime' => s.runtime,
+      'files' => s.files,
+      'mcp' => s.mcp,
+      'settings' => s.settings,
+      'customizeTitle' => s.customizeTitle,
+      'featuresTitle' => s.featuresTitle,
+      _ => d.labelKey,
+    };
 
     if (compact) {
       return Scaffold(
@@ -78,10 +82,10 @@ class AppShell extends StatelessWidget {
                 for (int i = 0; i < _dests.length; i++)
                   ListTile(
                     leading: Icon(
-                      items[i].icon,
+                      _dests[i].icon,
                       color: i == selectedIndex ? c.accent : c.textSecondary,
                     ),
-                    title: Text(items[i].label),
+                    title: Text(label(_dests[i])),
                     selected: i == selectedIndex,
                     onTap: () {
                       Navigator.of(context).pop();
@@ -97,7 +101,7 @@ class AppShell extends StatelessWidget {
             children: <Widget>[
               const AppLogo(size: 30),
               const SizedBox(width: OcSpace.md),
-              Text(items[selectedIndex].label),
+              Text(label(_dests[selectedIndex])),
             ],
           ),
           leading: Builder(
@@ -156,28 +160,32 @@ class AppShell extends StatelessWidget {
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: OcSpace.md,
-                                  vertical: OcSpace.md,
+                                  vertical: OcSpace.lg,
                                 ),
                                 child: Row(
                                   children: <Widget>[
                                     Icon(
-                                      items[i].icon,
-                                      size: 19,
+                                      _dests[i].icon,
+                                      size: 20,
                                       color: i == selectedIndex
                                           ? c.accent
                                           : c.textSecondary,
                                     ),
                                     const SizedBox(width: OcSpace.md),
-                                    Text(
-                                      items[i].label,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelLarge
-                                          ?.copyWith(
-                                            color: i == selectedIndex
-                                                ? c.accent
-                                                : c.textSecondary,
-                                          ),
+                                    Expanded(
+                                      child: Text(
+                                        label(_dests[i]),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge
+                                            ?.copyWith(
+                                              color: i == selectedIndex
+                                                  ? c.accent
+                                                  : c.textSecondary,
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -208,13 +216,8 @@ class AppShell extends StatelessWidget {
 }
 
 class _Dest {
-  const _Dest(this.path, this.icon);
+  const _Dest(this.path, this.icon, {required this.labelKey});
   final String path;
   final IconData icon;
-}
-
-class _RailItem {
-  const _RailItem(this.label, this.icon);
-  final String label;
-  final IconData icon;
+  final String labelKey;
 }

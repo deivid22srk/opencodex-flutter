@@ -4,6 +4,9 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/app_strings.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
@@ -11,6 +14,7 @@ import '../../core/codex/wire_types.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/theme.dart';
+import '../widgets/oc_page_header.dart';
 import '../widgets/common.dart';
 
 class FeaturesScreen extends ConsumerStatefulWidget {
@@ -45,18 +49,11 @@ class _FeaturesScreenState extends ConsumerState<FeaturesScreen> {
                 OcSpace.lg,
                 OcSpace.sm,
               ),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.science_outlined, size: 22, color: c.accent),
-                  const SizedBox(width: OcSpace.sm),
-                  Expanded(
-                    child: Text(
-                      'Features experimentais',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
+              child: OcPageHeader(
+                title: context.s.featuresTitle,
+                actions: <Widget>[
                   IconButton(
-                    tooltip: 'Recarregar',
+                    tooltip: context.s.reload,
                     icon: const Icon(Icons.refresh_rounded),
                     onPressed: () => ref.read(featuresProvider.notifier).load(),
                   ),

@@ -58,7 +58,7 @@ class TolerantGoldenComparator extends GoldenFileComparator {
   @override
   Future<void> update(Uri golden, Uint8List imageBytes) async {
     final File file = File.fromUri(_basedir.resolve(golden.path));
-    await file
+    file
       ..createSync(recursive: true)
       ..writeAsBytesSync(imageBytes, flush: true);
   }

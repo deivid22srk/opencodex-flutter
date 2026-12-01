@@ -13,6 +13,7 @@ import '../../core/x11/x11_server.dart';
 import '../../core/runtime/gpu_acceleration.dart';
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
+import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
 import '../widgets/x11_frame_view.dart';
@@ -128,11 +129,11 @@ class _X11ScreenState extends ConsumerState<X11Screen> {
             children: <Widget>[
               Text(s.x11AgentHint),
               const SizedBox(height: OcSpace.md),
-              const SelectableText(
+              SelectableText(
                 'DISPLAY=:99 xterm &\n'
                 'DISPLAY=:99 firefox --no-sandbox &\n'
                 'DISPLAY=:99 python3 app.py',
-                style: TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: OcType.mono(brightness: c.brightness, size: 12),
               ),
               const SizedBox(height: OcSpace.md),
               Text(s.x11Limitations),

@@ -31,7 +31,6 @@ dependencies:
 
   # UI
   google_fonts: ^9.0.0
-  flutter_animate: ^4.5.2
   highlight: ^0.7.0
   diff_match_patch: ^0.4.1
   gpt_markdown: ^1.4.1

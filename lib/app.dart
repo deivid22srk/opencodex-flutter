@@ -43,9 +43,9 @@ class _OpenCodexAppState extends ConsumerState<OpenCodexApp> {
       AppSettings? previous,
       AppSettings next,
     ) {
-      // No identity check: most call sites mutate AppSettings IN PLACE and
-      // assign it back, so `previous` and `next` are the same object even
-      // though the values changed.
+      // All mutation call sites clone first (AppSettings.copy()), so the
+      // provider only fires this listener when the instance identity
+      // actually changed — this is the single persistence funnel.
       unawaited(SettingsStore(ref.read(prefsProvider)).save(next));
     });
     Future<void>.microtask(() async {
@@ -91,18 +91,27 @@ class _OpenCodexAppState extends ConsumerState<OpenCodexApp> {
     }
   }
 
-  Locale _resolveLocale(AppSettings settings, Brightness platform) {
+  Locale? _resolveLocale(
+    AppSettings settings,
+    List<Locale>? deviceLocales,
+    Iterable<Locale> supported,
+  ) {
     switch (settings.language) {
       case 'en':
         return const Locale('en');
       case 'pt':
         return const Locale('pt', 'BR');
       default:
-        // system: pick from device locales
-        final Locale device = platform == Brightness.dark
-            ? const Locale('pt', 'BR')
-            : const Locale('pt', 'BR');
-        return device;
+        // system: actually resolve from the device locale list, falling back
+        // to pt-BR (the app's primary language) when nothing matches.
+        for (final Locale locale in deviceLocales ?? const <Locale>[]) {
+          for (final Locale candidate in supported) {
+            if (candidate.languageCode == locale.languageCode) {
+              return candidate;
+            }
+          }
+        }
+        return const Locale('pt', 'BR');
     }
   }
 
@@ -135,7 +144,10 @@ class _OpenCodexAppState extends ConsumerState<OpenCodexApp> {
       debugShowCheckedModeBanner: false,
       routerConfig: _router ?? _buildRouter(_routerOnboarded),
       theme: buildOcTheme(effective),
-      locale: _resolveLocale(settings, platformBrightness),
+      localeListResolutionCallback: (
+        List<Locale>? deviceLocales,
+        Iterable<Locale> supported,
+      ) => _resolveLocale(settings, deviceLocales, supported),
       supportedLocales: const <Locale>[Locale('pt', 'BR'), Locale('en')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         GlobalMaterialLocalizations.delegate,

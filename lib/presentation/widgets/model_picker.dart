@@ -272,61 +272,70 @@ class _ApprovalsSandboxSheetState extends State<ApprovalsSandboxSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(OcSpace.lg, 0, OcSpace.lg, OcSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            context.s.approvalPolicy,
-            style: Theme.of(context).textTheme.titleMedium,
+      // Scrollable + SafeArea: with large text scale the two radio groups
+      // exceed the sheet's max height (OC-022).
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                context.s.approvalPolicy,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: OcSpace.sm),
+              RadioGroup<String>(
+                groupValue: _policy,
+                onChanged: (String? v) =>
+                    setState(() => _policy = v ?? _policy),
+                child: Column(
+                  children: <Widget>[
+                    for (final (String, String, String) p in _policies)
+                      RadioListTile<String>(
+                        value: p.$1,
+                        title: Text(p.$2),
+                        subtitle: Text(
+                          p.$3,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: OcSpace.md),
+              Text(
+                context.s.sandboxMode,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: OcSpace.sm),
+              RadioGroup<String>(
+                groupValue: _sandbox,
+                onChanged: (String? v) =>
+                    setState(() => _sandbox = v ?? _sandbox),
+                child: Column(
+                  children: <Widget>[
+                    for (final (String, String, String) s in _sandboxes)
+                      RadioListTile<String>(
+                        value: s.$1,
+                        title: Text(s.$2),
+                        subtitle: Text(
+                          s.$3,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: OcSpace.lg),
+              FilledButton(
+                onPressed: () => widget.onSave(_policy, _sandbox),
+                child: Text(context.s.save),
+              ),
+            ],
           ),
-          const SizedBox(height: OcSpace.sm),
-          RadioGroup<String>(
-            groupValue: _policy,
-            onChanged: (String? v) => setState(() => _policy = v ?? _policy),
-            child: Column(
-              children: <Widget>[
-                for (final (String, String, String) p in _policies)
-                  RadioListTile<String>(
-                    value: p.$1,
-                    title: Text(p.$2),
-                    subtitle: Text(
-                      p.$3,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: OcSpace.md),
-          Text(
-            context.s.sandboxMode,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: OcSpace.sm),
-          RadioGroup<String>(
-            groupValue: _sandbox,
-            onChanged: (String? v) => setState(() => _sandbox = v ?? _sandbox),
-            child: Column(
-              children: <Widget>[
-                for (final (String, String, String) s in _sandboxes)
-                  RadioListTile<String>(
-                    value: s.$1,
-                    title: Text(s.$2),
-                    subtitle: Text(
-                      s.$3,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: OcSpace.lg),
-          FilledButton(
-            onPressed: () => widget.onSave(_policy, _sandbox),
-            child: Text(context.s.save),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -289,14 +289,17 @@ class SessionController extends Notifier<SessionState> {
       final Map<String, dynamic> config = await client.configRead();
       final ConfigSync sync = ConfigSync.fromConfig(config);
       if (sync.isEmpty) return;
-      final AppSettings settings = ref.read(settingsProvider);
-      if (sync.model != null) settings.defaultModel = sync.model!;
-      if (sync.effort != null) settings.reasoningEffort = sync.effort!;
+      // Clone before mutating (same contract as settings/chat): assigning
+      // the live instance back never notifies listeners nor triggers the
+      // app-level persistence listener.
+      final AppSettings next = ref.read(settingsProvider).copy();
+      if (sync.model != null) next.defaultModel = sync.model!;
+      if (sync.effort != null) next.reasoningEffort = sync.effort!;
       if (sync.approvalPolicy != null) {
-        settings.approvalPolicy = sync.approvalPolicy!;
+        next.approvalPolicy = sync.approvalPolicy!;
       }
-      if (sync.sandboxMode != null) settings.sandboxMode = sync.sandboxMode!;
-      ref.read(settingsProvider.notifier).state = settings;
+      if (sync.sandboxMode != null) next.sandboxMode = sync.sandboxMode!;
+      ref.read(settingsProvider.notifier).state = next;
     } catch (e) {
       // config/read can fail before login; never block the UI for it.
       _log.d('config/read sync skipped: $e');

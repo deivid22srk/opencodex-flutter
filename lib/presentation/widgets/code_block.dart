@@ -140,7 +140,7 @@ class _CopyButton extends StatelessWidget {
     return IconButton(
       icon: const Icon(Icons.copy_rounded, size: 16),
       color: colors.textTertiary,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       padding: EdgeInsets.zero,
       tooltip: 'Copiar',
       onPressed: () async {

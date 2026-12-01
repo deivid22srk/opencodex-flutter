@@ -17,6 +17,7 @@ import '../../design_system/oc_dimens.dart';
 
 import '../../core/config/app_settings.dart';
 import '../../design_system/oc_palette.dart';
+import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
 import '../widgets/app_logo.dart';
@@ -337,9 +338,10 @@ class _ProgressCard extends StatelessWidget {
               runtime.logs.last,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              style: OcType.mono(
+                brightness: colors.brightness,
+                size: 10.5,
                 color: colors.textSecondary,
-                fontFamily: 'monospace',
               ),
             ),
           ],

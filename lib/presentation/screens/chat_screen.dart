@@ -205,24 +205,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
               itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
                 PopupMenuItem<String>(
+                  height: 48,
                   value: 'help',
-                  child: ListTile(
-                    leading: const Icon(Icons.terminal_rounded, size: 20),
-                    title: Text(s.commandPalette),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.terminal_rounded, size: 20),
+                      const SizedBox(width: OcSpace.md),
+                      Expanded(child: Text(s.commandPalette)),
+                    ],
                   ),
                 ),
                 PopupMenuItem<String>(
+                  height: 48,
                   value: 'fork',
-                  child: ListTile(
-                    leading: const Icon(Icons.copy_rounded, size: 20),
-                    title: Text(s.fork),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.copy_rounded, size: 20),
+                      const SizedBox(width: OcSpace.md),
+                      Expanded(child: Text(s.fork)),
+                    ],
                   ),
                 ),
                 PopupMenuItem<String>(
+                  height: 48,
                   value: 'review',
-                  child: ListTile(
-                    leading: const Icon(Icons.rate_review_outlined, size: 20),
-                    title: Text(s.review),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.rate_review_outlined, size: 20),
+                      const SizedBox(width: OcSpace.md),
+                      Expanded(child: Text(s.review)),
+                    ],
                   ),
                 ),
               ],
@@ -245,7 +257,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         VerticalDivider(width: 1, color: c.border),
                         SizedBox(
                           width: 400,
-                          child: _ContextPanel(session: session, initialTab: 0),
+                          child: _ContextPanel(initialTab: 0),
                         ),
                       ],
                     )
@@ -410,7 +422,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _showPanel(int tab) {
-    final SessionState session = ref.read(sessionProvider);
+    // The panel watches sessionProvider itself (OC-020): a snapshot here
+    // froze Diff/Terminal/Files tabs during streaming turns.
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -419,11 +432,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         expand: false,
         initialChildSize: 0.75,
         builder: (BuildContext context, ScrollController controller) =>
-            _ContextPanel(
-              session: session,
-              initialTab: tab,
-              scrollController: controller,
-            ),
+            _ContextPanel(initialTab: tab, scrollController: controller),
       ),
     );
   }
@@ -721,21 +730,16 @@ class _Timeline extends StatelessWidget {
   }
 }
 
-class _ContextPanel extends StatefulWidget {
-  const _ContextPanel({
-    required this.session,
-    required this.initialTab,
-    this.scrollController,
-  });
-  final SessionState session;
+class _ContextPanel extends ConsumerStatefulWidget {
+  const _ContextPanel({required this.initialTab, this.scrollController});
   final int initialTab;
   final ScrollController? scrollController;
 
   @override
-  State<_ContextPanel> createState() => _ContextPanelState();
+  ConsumerState<_ContextPanel> createState() => _ContextPanelState();
 }
 
-class _ContextPanelState extends State<_ContextPanel>
+class _ContextPanelState extends ConsumerState<_ContextPanel>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
     length: 3,
@@ -752,7 +756,8 @@ class _ContextPanelState extends State<_ContextPanel>
   @override
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
-    final SessionState session = widget.session;
+    // Watch (not snapshot): tabs stay live during streaming turns (OC-020).
+    final SessionState session = ref.watch(sessionProvider);
     return Column(
       children: <Widget>[
         TabBar(

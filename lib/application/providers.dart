@@ -7,6 +7,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart' show Color;
+
+import 'dart:ui' show Locale;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:path_provider/path_provider.dart';
@@ -23,6 +26,7 @@ import '../core/runtime/rootfs_installer.dart';
 import '../core/runtime/runtime_manager.dart';
 import '../design_system/oc_palette.dart';
 import '../design_system/theme.dart';
+import '../l10n/app_strings.dart';
 import 'session_controller.dart';
 
 /// Prepared in main() and overridden on [ProviderScope].
@@ -159,12 +163,18 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         onProgress: (InstallProgress p) {
           final double f = p.fraction.clamp(0.0, 1.0);
           final String detail = p.detail == null ? '' : ' · ${p.detail}';
+          // Strings de UI do controller passam pelo l10n (OC-050): idioma
+          // vem do settings (system resolve para pt, idioma primário).
+          final AppStrings uiStrings = AppStrings.of(
+            Locale(ref.read(settingsProvider).language == 'en' ? 'en' : 'pt'),
+          );
           state = AsyncData(
             RuntimeState(
               status: RuntimeInstalling(
                 fraction: f,
                 stepLabel:
-                    'Etapa ${p.stepIndex}/${p.stepCount} — ${p.step.label}$detail',
+                    '${uiStrings.stepOf(p.stepIndex, p.stepCount)} — '
+                    '${p.step.label}$detail',
               ),
               logs: state.value?.logs ?? logs,
             ),

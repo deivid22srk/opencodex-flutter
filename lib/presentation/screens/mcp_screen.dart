@@ -11,6 +11,7 @@ import '../../design_system/oc_palette.dart';
 import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
+import '../widgets/oc_page_header.dart';
 
 class McpScreen extends ConsumerWidget {
   const McpScreen({super.key});
@@ -27,16 +28,12 @@ class McpScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(OcSpace.lg),
+          padding: const EdgeInsets.only(bottom: OcSpace.lg),
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    s.mcp,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                ),
+            OcPageHeader(
+              title: s.mcp,
+              subtitle: s.mcpIntro,
+              actions: <Widget>[
                 FilledButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(s.addServer),
@@ -44,84 +41,84 @@ class McpScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: OcSpace.sm),
-            Text(
-              s.mcpIntro,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.textSecondary),
-            ),
-            const SizedBox(height: OcSpace.lg),
-            // Distinct loading / error / empty / data states: previously the
-            // AsyncValue was unwrapped with `?? const McpState(...)`, so while
-            // loading (or on error) the screen claimed "no servers configured".
-            if (async.isLoading)
-              _PanelCard(
-                colors: c,
-                child: Padding(
-                  padding: const EdgeInsets.all(OcSpace.xl),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: OcSpace.md),
-                        Text(
-                          s.loading,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: c.textSecondary),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.lg),
+              child: Column(
+                children: <Widget>[
+                  // Distinct loading / error / empty / data states: previously the
+                  // AsyncValue was unwrapped with `?? const McpState(...)`, so while
+                  // loading (or on error) the screen claimed "no servers configured".
+                  if (async.isLoading)
+                    _PanelCard(
+                      colors: c,
+                      child: Padding(
+                        padding: const EdgeInsets.all(OcSpace.xl),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const CircularProgressIndicator(),
+                              const SizedBox(height: OcSpace.md),
+                              Text(
+                                s.loading,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: c.textSecondary),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            else if (async.hasError)
-              _PanelCard(
-                colors: c,
-                child: Padding(
-                  padding: const EdgeInsets.all(OcSpace.lg),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 28,
-                        color: c.danger,
                       ),
-                      const SizedBox(height: OcSpace.md),
-                      Text(
-                        s.mcpLoadError,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
+                    )
+                  else if (async.hasError)
+                    _PanelCard(
+                      colors: c,
+                      child: Padding(
+                        padding: const EdgeInsets.all(OcSpace.lg),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 28,
+                              color: c.danger,
+                            ),
+                            const SizedBox(height: OcSpace.md),
+                            Text(
+                              s.mcpLoadError,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: OcSpace.lg),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: Text(s.retry),
+                              onPressed: () => ref.invalidate(mcpProvider),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: OcSpace.lg),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: Text(s.retry),
-                        onPressed: () => ref.invalidate(mcpProvider),
+                    )
+                  else if (state == null || state.servers.isEmpty)
+                    _PanelCard(
+                      colors: c,
+                      child: Padding(
+                        padding: const EdgeInsets.all(OcSpace.xl),
+                        child: Center(
+                          child: Text(
+                            s.noMcpServers,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: c.textSecondary),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              )
-            else if (state == null || state.servers.isEmpty)
-              _PanelCard(
-                colors: c,
-                child: Padding(
-                  padding: const EdgeInsets.all(OcSpace.xl),
-                  child: Center(
-                    child: Text(
-                      s.noMcpServers,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: c.textSecondary),
-                    ),
-                  ),
-                ),
-              )
-            else
-              for (final server in state.servers)
-                _McpServerCard(server: server, state: state, colors: c),
+                    )
+                  else
+                    for (final server in state.servers)
+                      _McpServerCard(server: server, state: state, colors: c),
+                ],
+              ),
+            ),
           ],
         ),
       ),

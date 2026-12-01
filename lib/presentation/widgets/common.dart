@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
-import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -86,7 +86,10 @@ class StatusChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(OcRadius.sm),
-        child: Padding(
+        child: Container(
+          // Tap target ≥ 40dp when interactive (OC-028).
+          constraints: BoxConstraints(minHeight: onTap != null ? 40 : 0),
+          alignment: onTap != null ? Alignment.center : null,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -104,7 +107,7 @@ class StatusChip extends StatelessWidget {
               ],
               Text(
                 label,
-                style: OcType.textTheme(c.brightness).labelMedium
+                style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(color: c.textPrimary, letterSpacing: 0.1),
               ),
             ],
@@ -285,7 +288,7 @@ class _SkeletonThreadListState extends State<SkeletonThreadList>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: OcMotion.shimmer,
   )..repeat(reverse: true);
 
   @override
@@ -298,7 +301,7 @@ class _SkeletonThreadListState extends State<SkeletonThreadList>
   Widget build(BuildContext context) {
     final OcColors c = context.oc;
     return Semantics(
-      label: 'Carregando conversas',
+      label: context.s.skeletonLoading,
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (BuildContext context, Widget? child) {

@@ -30,6 +30,12 @@ class OcMotion {
   static const Duration fast = Duration(milliseconds: 140);
   static const Duration normal = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 380);
+
+  /// Skeleton shimmer cycle (longer than [slow] on purpose).
+  static const Duration shimmer = Duration(milliseconds: 1100);
+
+  /// AnimatedBuilder fade for user/agent message bubbles.
+  static const Duration bubbleFade = Duration(milliseconds: 800);
   static const Curve emphasized = Curves.easeOutCubic;
   static const Curve emphasizedInOut = Curves.easeInOutCubicEmphasized;
   static const Curve spring = Curves.easeOutBack;

@@ -78,11 +78,16 @@ class _UserBubble extends StatelessWidget {
                           size: 16,
                           color: c.accent,
                         ),
-                        label: Text(
-                          path.split('/').last,
-                          style: OcType.monoChip(
-                            brightness: c.brightness,
-                            size: 11,
+                        label: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: Text(
+                            path.split('/').last,
+                            style: OcType.monoChip(
+                              brightness: c.brightness,
+                              size: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         backgroundColor: c.surfaceHigh,
@@ -136,7 +141,7 @@ class _StreamCursorState extends State<_StreamCursor>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 800),
+    duration: OcMotion.bubbleFade,
   )..repeat(reverse: true);
 
   @override
@@ -295,8 +300,8 @@ class _CommandCardState extends State<CommandCard> {
 
     return Semantics(
       label:
-          'Comando: ${widget.entry.text}. '
-          '${running ? 'em execução' : 'exit ${exit ?? '—'}'}',
+          '${context.s.semanticsCommand}: ${widget.entry.text}. '
+          '${running ? context.s.turnWorking : 'exit ${exit ?? '—'}'}',
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
@@ -333,10 +338,13 @@ class _CommandCardState extends State<CommandCard> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _StatusPill(
-                    label: running ? '•••' : 'exit ${exit ?? '—'}',
-                    color: statusColor,
-                  ),
+                  if (running)
+                    _StatusPillSpinner(color: statusColor)
+                  else
+                    _StatusPill(
+                      label: 'exit ${exit ?? '—'}',
+                      color: statusColor,
+                    ),
                 ],
               ),
             ),
@@ -475,6 +483,55 @@ class _SimpleChangeRow extends StatelessWidget {
           style: Theme.of(context).textTheme.labelSmall,
         ),
       ],
+    );
+  }
+}
+
+/// Animated three-dot pill for a running command (OC-054): replaces the
+/// static '•••' text with a subtle opacity pulse.
+class _StatusPillSpinner extends StatefulWidget {
+  const _StatusPillSpinner({required this.color});
+  final Color color;
+
+  @override
+  State<_StatusPillSpinner> createState() => _StatusPillSpinnerState();
+}
+
+class _StatusPillSpinnerState extends State<_StatusPillSpinner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: OcMotion.slow,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (BuildContext context, Widget? child) {
+        final double opacity = 0.35 + 0.65 * _ctrl.value;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: widget.color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(OcRadius.full),
+          ),
+          child: Text(
+            '•••',
+            style: OcType.mono(
+              brightness: Brightness.dark,
+              size: 10.5,
+              color: widget.color.withValues(alpha: opacity),
+            ),
+          ),
+        );
+      },
     );
   }
 }

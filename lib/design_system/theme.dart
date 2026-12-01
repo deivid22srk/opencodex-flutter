@@ -63,6 +63,17 @@ ThemeData buildOcTheme(OcColors c) {
     textTheme: textTheme,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
+    // Zoom (M3) on every platform: consistent brand motion; the Cupertino
+    // builder moved to cupertino_ui and is not exported by material_ui.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+        TargetPlatform.macOS: ZoomPageTransitionsBuilder(),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+      },
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.background,
       surfaceTintColor: Colors.transparent,

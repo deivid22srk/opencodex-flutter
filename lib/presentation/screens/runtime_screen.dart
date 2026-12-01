@@ -12,6 +12,7 @@ import '../../design_system/oc_palette.dart';
 import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
+import '../widgets/oc_page_header.dart';
 
 class RuntimeScreen extends ConsumerWidget {
   const RuntimeScreen({super.key});
@@ -28,23 +29,29 @@ class RuntimeScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(OcSpace.lg),
+          padding: const EdgeInsets.only(bottom: OcSpace.lg),
           children: <Widget>[
-            Text(s.runtime, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: OcSpace.sm),
-            Text(
-              'Ambiente Debian arm64 em proot com o binário oficial do Codex '
-              '(${OcRuntimeConfig.codexVersion}). Isolamento: rootfs próprio; '
-              'as barreiras humanas são as aprovações na UI.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.textSecondary),
+            OcPageHeader(
+              title: s.runtime,
+              subtitle:
+                  'Ambiente Debian arm64 em proot com o binário oficial do Codex '
+                  '(${OcRuntimeConfig.codexVersion}). Isolamento: rootfs próprio; '
+                  'as barreiras humanas são as aprovações na UI.',
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.lg),
+              child: _StatusCard(runtime: runtime, colors: c),
             ),
             const SizedBox(height: OcSpace.lg),
-            _StatusCard(runtime: runtime, colors: c),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.lg),
+              child: _PackagesCard(colors: c),
+            ),
             const SizedBox(height: OcSpace.lg),
-            _PackagesCard(colors: c),
-            const SizedBox(height: OcSpace.lg),
-            _LogsCard(runtime: runtime, colors: c),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.lg),
+              child: _LogsCard(runtime: runtime, colors: c),
+            ),
             const SizedBox(height: OcSpace.xxxl),
           ],
         ),

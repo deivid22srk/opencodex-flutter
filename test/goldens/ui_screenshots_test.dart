@@ -8,9 +8,9 @@
 ///
 /// Overflow guard: every capture runs in STRICT mode — any RenderFlex
 /// overflow (or other layout exception) fails the test. The BEFORE-state
-/// captures (docs/ui-ux/screens/before-*) were taken with temporary
-/// `allowOverflow: true` flags that were flipped to strict after the fixes
-/// landed in round 1 (OC-003/005/006/007/023/056).
+/// captures (docs/ui-ux/screens/before-*) were taken with a temporary
+/// tolerance flag that was removed after the fixes landed in round 1
+/// (OC-003/005/006/007/023/056).
 ///
 /// See docs/ui-ux/how-to-verify.md.
 library;
@@ -33,6 +33,9 @@ import 'package:opencodex/core/config/mcp_client.dart';
 import 'package:opencodex/core/codex/wire_types.dart';
 import 'package:opencodex/design_system/oc_palette.dart';
 import 'package:opencodex/design_system/theme.dart';
+import 'package:opencodex/presentation/screens/home_screen.dart';
+import 'package:opencodex/presentation/widgets/composer.dart';
+import 'package:opencodex/presentation/widgets/feature_panel.dart';
 import 'package:opencodex/router.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -230,6 +233,92 @@ void main() {
     await loadBrandFonts();
   });
 
+  testWidgets('composer-320 (chips + send sem overflow)', (tester) async {
+    _configureSurface(tester, const Size(320, 700), 1.0);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          settingsProvider.overrideWith((Ref ref) => AppSettings()),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildOcTheme(ocDarkColors),
+          supportedLocales: const <Locale>[Locale('pt', 'BR'), Locale('en')],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          home: Scaffold(
+            backgroundColor: ocDarkColors.background,
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                top: false,
+                child: Composer(
+                  turnActive: false,
+                  onSend: (_) {},
+                  onStop: () {},
+                  onSlashCommand: (_) {},
+                  trailingChips: <Widget>[
+                    ActionChip(
+                      label: const Text(
+                        'gpt-5-codex-2025-preview · high',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    Object? exception = tester.takeException();
+    while (exception != null) {
+      fail('Layout exception na captura composer-320: $exception');
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('output/composer-320.png'),
+    );
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  testWidgets('feature-panel-411 (sheet com runtime offline)', (tester) async {
+    _configureSurface(tester, const Size(411, 800), 1.0);
+    await tester.pumpWidget(
+      host(
+        location: '/',
+        overrides: <Override>[
+          runtimeOverride(const RuntimeState(status: RuntimeError('offline'))),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final BuildContext ctx = tester.element(find.byType(HomeScreen));
+    // ignore: unawaited_futures
+    showFeaturePanel(ctx, initialTab: 0);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    Object? exception = tester.takeException();
+    while (exception != null) {
+      fail('Layout exception na captura feature-panel-411: $exception');
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('output/feature-panel-411.png'),
+    );
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
   testWidgets('home-320 (tela pequena, overflow check)', (tester) async {
     await _capture(
       tester,
@@ -244,8 +333,6 @@ void main() {
         ],
       ),
       'output/home-320.png',
-      allowOverflow:
-          true, // ANTES: OC-003 overflow do header (vira estrito após correção)
     );
   });
 

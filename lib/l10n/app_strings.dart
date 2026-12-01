@@ -112,6 +112,17 @@ class AppStrings {
   String get filesLoadError => get('filesLoadError');
   String get workspaceEmpty => get('workspaceEmpty');
   String get modelLoadError => get('modelLoadError');
+  String get featuresTitle => get('featuresTitle');
+  String get customizeTitle => get('customizeTitle');
+  String get customizeSubtitle => get('customizeSubtitle');
+  String get reloadCatalog => get('reloadCatalog');
+  String get skeletonLoading => get('skeletonLoading');
+  String get semanticsCommand => get('semanticsCommand');
+  String get semanticsDiffFiles => get('semanticsDiffFiles');
+  String stepOf(int current, int total) =>
+      (get('setupStepOf'))
+          .replaceFirst('%d', '$current')
+          .replaceFirst('%d', '$total');
   String get theme => get('theme');
   String get accentColor => get('accentColor');
   String get dark => get('dark');
@@ -151,7 +162,8 @@ class AppStrings {
   String get loginUseApiKey => get('loginUseApiKey');
   String get loginWaiting => get('loginWaiting');
   String get loginCopyCode => get('loginCopyCode');
-  String get loginOpenBrowser => get('loginBrowser');
+  String get loginOpenBrowser =>
+      get('loginBrowser'); // keep: key kept for stored prefs compat
   String get loginAutoAdvance => get('loginAutoAdvance');
   String get loginDone => get('loginDone');
   String get accountSection => get('accountSection');
@@ -288,6 +300,13 @@ class AppStrings {
     'filesLoadError': 'Não foi possível listar o workspace.',
     'workspaceEmpty': 'Workspace vazio',
     'modelLoadError': 'Não foi possível carregar os modelos. Tente novamente.',
+    'featuresTitle': 'Features experimentais',
+    'customizeTitle': 'Customize',
+    'customizeSubtitle': 'Plugins, skills e ferramentas do seu ambiente Codex',
+    'reloadCatalog': 'Atualizar catálogo',
+    'skeletonLoading': 'Carregando conversas',
+    'semanticsCommand': 'Comando',
+    'semanticsDiffFiles': 'Diferenças em %d arquivo(s)',
     'theme': 'Tema',
     'accentColor': 'Cor de destaque',
     'dark': 'Escuro',
@@ -470,6 +489,13 @@ class AppStrings {
     'filesLoadError': 'Could not list the workspace.',
     'workspaceEmpty': 'Empty workspace',
     'modelLoadError': 'Could not load models. Try again.',
+    'featuresTitle': 'Experimental features',
+    'customizeTitle': 'Customize',
+    'customizeSubtitle': 'Plugins, skills and tools of your Codex environment',
+    'reloadCatalog': 'Refresh catalog',
+    'skeletonLoading': 'Loading threads',
+    'semanticsCommand': 'Command',
+    'semanticsDiffFiles': 'Diffs in %d file(s)',
     'theme': 'Theme',
     'accentColor': 'Accent color',
     'dark': 'Dark',

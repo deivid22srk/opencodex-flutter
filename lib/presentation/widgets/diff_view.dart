@@ -9,6 +9,7 @@ import '../../design_system/oc_dimens.dart';
 import '../../design_system/oc_palette.dart';
 import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
+import '../../l10n/app_strings.dart';
 
 enum DiffMode { unified, sideBySide }
 
@@ -51,7 +52,10 @@ class _DiffViewState extends State<DiffView> {
     }
     return Semantics(
       container: true,
-      label: 'Diferenças em ${widget.diffs.length} arquivo(s)',
+      label: (context.s.semanticsDiffFiles).replaceAll(
+        '%d',
+        '${widget.diffs.length}',
+      ),
       child: Column(
         children: <Widget>[
           Row(
@@ -303,6 +307,9 @@ class _UnifiedLines extends StatelessWidget {
           Container(
             color: bg,
             padding: const EdgeInsets.symmetric(horizontal: OcSpace.md),
+            // Row with intrinsic width inside a horizontal scroll view:
+            // long code lines scroll sideways instead of wrapping (which
+            // broke the +/- gutter alignment) — same behaviour as CodeBlock.
             child: Row(
               children: <Widget>[
                 SizedBox(
@@ -316,14 +323,9 @@ class _UnifiedLines extends StatelessWidget {
                     style: mono.copyWith(color: fg, fontSize: 11),
                   ),
                 ),
-                Expanded(
-                  child: Text(
-                    l.text,
-                    style: mono.copyWith(
-                      color: colors.textPrimary,
-                      fontSize: 12,
-                    ),
-                  ),
+                Text(
+                  l.text,
+                  style: mono.copyWith(color: colors.textPrimary, fontSize: 12),
                 ),
               ],
             ),
@@ -331,9 +333,13 @@ class _UnifiedLines extends StatelessWidget {
         );
       }
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
+    // Horizontal scroll around the intrinsic-width rows (OC-033).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
     );
   }
 }
@@ -373,7 +379,13 @@ class _SideBySide extends StatelessWidget {
         }
       }
     }
-    return Column(children: rows);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
+    );
   }
 
   Widget _pair(DiffLine? left, DiffLine? right, TextStyle mono) {

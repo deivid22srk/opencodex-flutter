@@ -44,4 +44,31 @@
 
 ## Crítico
 
-*(preenchido pelo subagente CRÍTICO após o push e o build verde)*
+*(auditoria independente executada por subagente separado — comandos rodados por ele: analyze, test, goldens, script WCAG próprio)*
+
+- Nota geral: **7.3 / 10**
+- Notas por categoria: 1) **7.0** Consistência visual/DS 2) **7.0** Hierarquia/tipografia 3) **8.0** Responsividade 4) **8.0** Cores/acessibilidade 5) **7.5** Navegação/fluxos 6) **7.5** Estados 7) **6.0** Feedback/animações 8) **7.5** Qualidade de código 9) **7.0** Performance
+- Tetos aplicados: Crítico aberto (CR-01) → máx 7.5; Altos abertos (OC-017/018/019) → máx 8.5; telas sem captura (composer/feature-panel) → máx 8.0
+- Correções confirmadas com evidência: OC-001/002/003/004 (WCAG recalculado pelo crítico: todos ≥4.5)/005/006/007/008/009/010/011/012/013/014/015/016/022 parcial/023/024/027/034/056 + OC-025 (corrigido sem estar na lista)
+- Claims falsos apontados: "analyze 0 issues" (1 info restante: await_only_futures) e "home-320 estrito" (flag allowOverflow stale)
+
+### Problemas restantes (da crítica)
+- [CR-01 | **Crítico** | session_controller.dart:293-299 | `syncConfigFromServer` muta AppSettings in-place (mesma família do OC-001/002, não catalogado) | Clonar via `AppSettings.copy()`]
+- [CR-02 | CLAIM FALSO | test/flutter_test_config.dart:61 | analyze = 1 issue (`await_only_futures`) | Corrigir await sobre File]
+- [CR-03 | Médio | docs/ui-ux/how-to-verify.md | doc promete capturas `composer-320`/`feature-panel-411` que não existem | Adicionar capturas ou corrigir doc]
+- [CR-04 | CLAIM FALSO (parcial) | test/goldens/ui_screenshots_test.dart | `home-320` ainda com `allowOverflow: true` stale | Remover flag]
+- [CR-05 | Baixo | docs/ui-ux/01-audit.md | OC-025 corrigido mas marcado ABERTO | Marcar CORRIGIDO (R1)]
+- [CR-06 | Baixo | lib/app.dart:46-48 | Comentário stale sobre mutação in-place | Atualizar]
+- [CR-07 | Baixo | home_screen/chat_screen | PopupMenuItem com ListTile filho (padding duplo) | Text/Row direto]
+- [CR-08 | Baixo | test/flutter_test_config.dart | Tolerância de 6% reduz valor probatório — tradeoff documentado | Documentar margem em how-to-verify]
+- [CR-09 | Baixo | docs/ui-ux/screens/ | 3 PNGs before-* com nomes fora do esquema | Renomear]
+- Pendências confirmadas abertas: OC-017..OC-054 (exceto os corrigidos), OC-019 (ternário morto), OC-021, OC-031/032/033/035/036/037/038/039/040/042/043/045/050/051/052
+
+- **Veredito: CONTINUAR** (regra de parada não atendida)
+
+
+
+---
+
+**CI da rodada:** run 46660813509 (falha — golden pixel-exact não portável), run 46661557097 (falha — erro de assinatura no comparador), **run 46661747099 → success** (analyze+test+APK verde) @ e9696c4.
+**Evolução das notas:** baseline implícito (app com Críticos abertos) → R1: **7.3**

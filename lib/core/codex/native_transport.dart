@@ -85,6 +85,13 @@ class NativeTransport implements ProcessTransport {
     if (!codexHome.existsSync()) {
       codexHome.createSync(recursive: true);
     }
+    // Paths do ambiente Debian existente (RootfsInstaller/ProotTransport):
+    // o ExecBackend do Codex nativo usa os mesmos binários/paths (ADR-006).
+    final Directory rootfs = Directory('${base.path}/rootfs');
+    final File proot = File('${base.path}/proot/libproot.so');
+    final File prootLoader = File('${base.path}/proot/libproot-loader.so');
+    final Directory prootTmp = Directory('${base.path}/proot-tmp');
+    if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
     final Map<String, String> env = <String, String>{
       if (providerKey != null && providerKey.isNotEmpty)
         'OPENAI_API_KEY': providerKey,
@@ -92,6 +99,11 @@ class NativeTransport implements ProcessTransport {
         'OPENCODEX_PROVIDER_KEY': providerKey,
       if (githubToken != null && githubToken.isNotEmpty)
         'GITHUB_TOKEN': githubToken,
+      if (rootfs.existsSync()) 'OCX_DEBIAN_ROOTFS': rootfs.path,
+      if (proot.existsSync()) 'OCX_PROOT': proot.path,
+      if (prootLoader.existsSync()) 'OCX_PROOT_LOADER': prootLoader.path,
+      'OCX_PROOT_TMP_DIR': prootTmp.path,
+      'OCX_WORKSPACE_GUEST': '/root/workspace',
     };
     return NativeTransport._(
       codexHome: codexHome.path,

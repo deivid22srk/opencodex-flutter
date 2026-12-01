@@ -45,6 +45,12 @@ const ALLOWED_ENV_KEYS: &[&str] = &[
     "http_proxy",
     "https_proxy",
     "no_proxy",
+    // OPENCODEX: ExecBackend → Debian/proot (core/src/ocx_debian.rs, ADR-006).
+    "OCX_DEBIAN_ROOTFS",
+    "OCX_PROOT",
+    "OCX_PROOT_LOADER",
+    "OCX_PROOT_TMP_DIR",
+    "OCX_WORKSPACE_GUEST",
 ];
 
 /// Variáveis de processo definidas a partir do config. Retorna as chaves

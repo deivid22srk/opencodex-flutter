@@ -45,6 +45,7 @@ use crate::transport::acquire_app_server_startup_lock;
 use crate::transport::app_server_startup_lock_path;
 use crate::transport::route_outgoing_envelope;
 use crate::transport::start_control_socket_acceptor;
+use crate::transport::start_in_memory_connection;
 use crate::transport::start_remote_control;
 use crate::transport::start_stdio_connection;
 use crate::transport::start_websocket_acceptor;
@@ -834,7 +835,10 @@ pub async fn run_main_with_transport_options(
     } else {
         WebSocketCompression::Plain
     };
-    let single_client_mode = matches!(&transport, AppServerTransport::Stdio);
+    let single_client_mode = matches!(
+        &transport,
+        AppServerTransport::Stdio | AppServerTransport::InMemory
+    );
     let graceful_signal_restart_enabled =
         runtime_options.install_shutdown_signal_handler && !single_client_mode;
     let mut app_server_client_name_rx = None;
@@ -879,6 +883,12 @@ pub async fn run_main_with_transport_options(
             )
             .await?;
             transport_accept_handles.push(accept_handle);
+        }
+        // OPENCODEX: conexão in-process por canais de memória (biblioteca
+        // embarcada — libcodex_mobile.so). Sem stdio/socket/processo.
+        AppServerTransport::InMemory => {
+            let handle = start_in_memory_connection(transport_event_tx.clone()).await?;
+            transport_accept_handles.push(handle);
         }
         AppServerTransport::Off => {}
     }
@@ -1597,7 +1607,10 @@ fn loader_overrides_with_test_user_config_file(
 
 fn analytics_rpc_transport(transport: &AppServerTransport) -> AppServerRpcTransport {
     match transport {
-        AppServerTransport::Stdio => AppServerRpcTransport::Stdio,
+        // OPENCODEX: InMemory é single-client como o stdio.
+        AppServerTransport::Stdio | AppServerTransport::InMemory => {
+            AppServerRpcTransport::Stdio
+        }
         AppServerTransport::UnixSocket { .. }
         | AppServerTransport::WebSocket { .. }
         | AppServerTransport::Off => AppServerRpcTransport::Websocket,

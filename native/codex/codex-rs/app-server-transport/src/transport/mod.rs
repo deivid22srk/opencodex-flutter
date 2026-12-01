@@ -23,6 +23,7 @@ use tracing::warn;
 /// plenty for an interactive CLI.
 pub const CHANNEL_CAPACITY: usize = 128;
 
+mod in_memory;
 mod remote_control;
 mod stdio;
 mod unix_socket;
@@ -41,6 +42,11 @@ pub use remote_control::RemoteControlUnavailable;
 pub use remote_control::start_remote_control;
 pub use remote_control::take_remote_control_disabled_env;
 pub use stdio::start_stdio_connection;
+// OPENCODEX: in-process transport para embutir o app-server em app nativo.
+// (re-exportado na raiz do crate em lib.rs)
+pub use in_memory::InMemoryIo;
+pub use in_memory::start_in_memory_connection;
+pub use in_memory::take_in_memory_io;
 pub use unix_socket::AppServerStartupLock;
 pub use unix_socket::DaemonShutdownAccess;
 pub use unix_socket::DaemonSocketFileGuard;
@@ -86,6 +92,10 @@ pub enum AppServerTransport {
     UnixSocket { socket_path: AbsolutePathBuf },
     WebSocket { bind_address: SocketAddr },
     Off,
+    /// OPENCODEX: in-process connection driven by tokio mpsc channels of
+    /// JSONL lines (see `in_memory.rs`). Used by library embedders; never
+    /// parsed from a `--listen` URL.
+    InMemory,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]

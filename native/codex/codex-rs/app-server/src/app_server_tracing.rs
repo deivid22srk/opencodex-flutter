@@ -88,6 +88,8 @@ fn transport_name(transport: &AppServerTransport) -> &'static str {
         AppServerTransport::UnixSocket { .. } => "unix_socket",
         AppServerTransport::WebSocket { .. } => "websocket",
         AppServerTransport::Off => "off",
+        // OPENCODEX: transporte in-process (biblioteca embarcada).
+        AppServerTransport::InMemory => "in_memory",
     }
 }
 

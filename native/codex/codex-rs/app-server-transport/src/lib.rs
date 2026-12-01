@@ -34,6 +34,10 @@ pub use transport::RemoteControlStartConfig;
 pub use transport::RemoteControlStartupMode;
 pub use transport::RemoteControlUnavailable;
 pub use transport::TransportEvent;
+// OPENCODEX: API do transporte in-process para embedders (libcodex_mobile).
+pub use transport::InMemoryIo;
+pub use transport::start_in_memory_connection;
+pub use transport::take_in_memory_io;
 pub use transport::acquire_app_server_startup_lock;
 pub use transport::app_server_control_socket_path;
 pub use transport::app_server_startup_lock_path;

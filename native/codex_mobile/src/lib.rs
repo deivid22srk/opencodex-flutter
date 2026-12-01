@@ -9,6 +9,10 @@
 //! - `config`: JSON de init (env com whitelist; segredos nunca em disco);
 //! - `logging`: tracing → logcat (Android) / stderr (host).
 
+// OPENCODEX: o layout de futures do app-server (message_processor) precisa
+// de mais profundidade de queries no alvo Android (aarch64) — 512 dá folga.
+#![recursion_limit = "512"]
+
 pub mod config;
 pub mod dart_api;
 pub mod ffi;

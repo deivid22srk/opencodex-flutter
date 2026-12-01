@@ -420,7 +420,7 @@ class X11ServerController {
     final DateTime deadline = DateTime.now().add(const Duration(seconds: 15));
     while (DateTime.now().isBefore(deadline)) {
       if (_process == null) {
-        throw const X11ServerException(
+        throw X11ServerException(
           'O processo X11 encerrou antes de abrir a porta VNC. Logs:\n'
           '$_logTail',
         );

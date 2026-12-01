@@ -1,8 +1,8 @@
 //! OPENCODEX: logging da biblioteca.
 //!
-//! Android: `tracing` → logcat (via android_log-sys) — a UI nunca enxerga
-//! segredo aqui e o logcat é o único canal de diagnóstico nativo.
-//! Outros alvos (testes/desktop): fmt para stderr.
+//! Android: `tracing` → logcat (via android_log-sys `__android_log_write`) —
+//! a UI nunca enxerga segredo aqui e o logcat é o único canal de diagnóstico
+//! nativo. Outros alvos (testes/desktop): fmt para stderr.
 
 pub fn init(level: &str) {
     use tracing_subscriber::EnvFilter;
@@ -10,15 +10,23 @@ pub fn init(level: &str) {
 
     #[cfg(target_os = "android")]
     {
-        // Uma camada que escreve direto no logcat via android_log-sys.
         use std::io::Write;
+        const ANDROID_LOG_INFO: std::ffi::c_int = 4;
+        const TAG: &std::ffi::CStr = c"codex_mobile";
         struct AndroidLog;
         impl Write for AndroidLog {
             fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
                 let text = String::from_utf8_lossy(buf);
                 // Uma linha por chamada (fmt layer escreve eventos completos).
                 for line in text.lines() {
-                    android_log_sys::log(android_log_sys::Priority::Info, "codex_mobile", line);
+                    let msg = std::ffi::CString::new(line).unwrap_or_default();
+                    unsafe {
+                        android_log_sys::__android_log_write(
+                            ANDROID_LOG_INFO,
+                            TAG.as_ptr(),
+                            msg.as_ptr(),
+                        );
+                    }
                 }
                 Ok(buf.len())
             }

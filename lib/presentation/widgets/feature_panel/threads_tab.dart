@@ -18,6 +18,14 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
     _load();
   }
 
+  late AppStrings _strings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _strings = context.s;
+  }
+
   Future<void> _load() async {
     setState(() {
       _error = null;
@@ -25,7 +33,7 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
     });
     try {
       final CodexClient? client = await widget.ensureClient();
-      if (client == null) throw StateError('Runtime indisponível');
+      if (client == null) throw StateError(_strings.panelUnavailable);
       final List<ThreadSummary> threads = await client.listThreads();
       if (!mounted) return;
       setState(() => _threads = threads);
@@ -142,12 +150,16 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return _PanelError(message: _error!, onRetry: _load);
+    if (_error != null)
+      return _PanelError(
+        message: _error!,
+        onRetry: _load,
+      ); // raw wire detail intentionally kept for threads (dev panel)
     if (_threads == null) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_threads!.isEmpty) {
-      return const _Empty('Nenhuma conversa ainda no app-server.');
+      return _Empty(context.s.noThreads);
     }
     return RefreshIndicator(
       onRefresh: _load,
@@ -174,18 +186,18 @@ class _ThreadsTabState extends ConsumerState<_ThreadsTab> {
                   value: 'rename',
                   child: Text('Renomear'),
                 ),
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'fork',
-                  child: Text('Bifurcar'),
+                  child: Text(context.s.fork),
                 ),
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'archive',
-                  child: Text('Arquivar'),
+                  child: Text(context.s.archive),
                 ),
                 PopupMenuItem<String>(
                   value: 'delete',
                   child: Text(
-                    'Apagar',
+                    context.s.delete,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),

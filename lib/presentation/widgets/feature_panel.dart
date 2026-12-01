@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -108,14 +109,14 @@ class _FeaturePanelState extends ConsumerState<FeaturePanel>
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Fechar',
+                        tooltip: context.s.close,
                         icon: const Icon(Icons.close_rounded, size: 20),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
                   Text(
-                    'app-server · config real',
+                    context.s.panelSubtitle,
                     style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: c.textSecondary),
                   ),
@@ -124,12 +125,12 @@ class _FeaturePanelState extends ConsumerState<FeaturePanel>
                     controller: _tabs,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
-                    tabs: const <Tab>[
-                      Tab(text: 'Modelos'),
-                      Tab(text: 'Segurança'),
-                      Tab(text: 'Conversas'),
-                      Tab(text: 'Arquivos'),
-                      Tab(text: 'Status'),
+                    tabs: <Tab>[
+                      Tab(text: s.panelTabModels),
+                      Tab(text: s.panelTabSecurity),
+                      Tab(text: s.panelTabThreads),
+                      Tab(text: s.panelTabFiles),
+                      Tab(text: s.panelTabStatus),
                     ],
                   ),
                 ],
@@ -185,10 +186,7 @@ class _PanelError extends StatelessWidget {
                   ?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: OcSpace.md),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: const Text('Tentar novamente'),
-            ),
+            OutlinedButton(onPressed: onRetry, child: Text(context.s.retry)),
           ],
         ),
       ),

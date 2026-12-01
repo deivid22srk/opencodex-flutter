@@ -28,6 +28,14 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
     _load();
   }
 
+  late AppStrings _strings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _strings = context.s;
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -35,7 +43,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
     });
     try {
       final CodexClient? client = await widget.ensureClient();
-      if (client == null) throw StateError('Runtime indisponível');
+      if (client == null) throw StateError(_strings.panelUnavailable);
       final Map<String, dynamic> config = await client.configRead();
       if (!mounted) return;
       setState(() {

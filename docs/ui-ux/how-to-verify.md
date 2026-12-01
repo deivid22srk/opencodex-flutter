@@ -31,10 +31,10 @@ O harness (`test/goldens/ui_screenshots_test.dart`) renderiza as principais supe
 | `home-411` | 411×900 | densidade padrão de celular |
 | `home-411-scale2` | 411×900 (textScaler 2.0) | escala de fonte do sistema |
 | `home-wide` | 900×700 (rail) | layout de painéis wide |
-| `settings-411` / `settings-411-dark` | 411×900 | seções, segmented, seletor de acento |
-| `runtime-411` | 411×900 | status card + estados |
+| `settings-411-dark` / `settings-411-light` | 411×900 | seções, segmented denso, seletor de acento (44dp + Semantics) |
+| `runtime-411-erro` | 411×900 | status card em estado de erro (botões em Wrap) |
 | `mcp-411` | 411×900 | loading/erro/vazio com AsyncValue |
-| `files-411` | 411×900 | estados de erro/vazio |
+| `files-411-sem-runtime` | 411×900 | estados de erro/vazio |
 | `composer-320` | 320×700 | composer + chips longos sem overflow |
 | `feature-panel-411` | 411×800 | sheet principal (estado offline) |
 

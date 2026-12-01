@@ -441,11 +441,34 @@ class _LoginPageState extends ConsumerState<_LoginPage> {
                   ),
                 ),
                 const SizedBox(height: OcSpace.sm),
-                OutlinedButton(
-                  onPressed: () => ref
-                      .read(accountProvider.notifier)
-                      .loginWithApiKey(_keyCtrl.text),
-                  child: Text(s.save),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _keyCtrl,
+                  builder: (BuildContext ctx, TextEditingValue value, _) =>
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          OutlinedButton(
+                            onPressed: value.text.trim().isEmpty
+                                ? null
+                                : () => ref
+                                      .read(accountProvider.notifier)
+                                      .loginWithApiKey(_keyCtrl.text.trim()),
+                            child: Text(s.save),
+                          ),
+                          if (value.text.trim().isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: OcSpace.xs),
+                              child: Text(
+                                context.s.apiKeyEmpty,
+                                style: Theme.of(ctx).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: widget.colors.textSecondary,
+                                    ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                        ],
+                      ),
                 ),
               ],
             ] else

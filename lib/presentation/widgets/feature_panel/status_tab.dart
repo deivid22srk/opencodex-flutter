@@ -19,6 +19,14 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
     _load();
   }
 
+  late AppStrings _strings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _strings = context.s;
+  }
+
   Future<void> _load() async {
     setState(() {
       _error = null;
@@ -27,7 +35,7 @@ class _StatusTabState extends ConsumerState<_StatusTab> {
     });
     try {
       final CodexClient? client = await widget.ensureClient();
-      if (client == null) throw StateError('Runtime indisponível');
+      if (client == null) throw StateError(_strings.panelUnavailable);
       final Map<String, dynamic> config = await client.configRead();
       final double? used = await client.rateLimitUsedPercent();
       if (!mounted) return;

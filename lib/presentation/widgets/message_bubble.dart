@@ -358,19 +358,48 @@ class _CommandCardState extends State<CommandCard> {
                 ),
                 child: InkWell(
                   onTap: () => setState(() => _showOutput = !_showOutput),
-                  child: Text(
-                    _showOutput
-                        ? (widget.entry.output!)
-                        : (widget.entry.output!.length > 160
-                              ? '${widget.entry.output!.substring(0, 160)}…'
-                              : widget.entry.output!),
-                    style: OcType.mono(
-                      brightness: c.brightness,
-                      size: 11.5,
-                      color: c.textSecondary,
+                  child: Semantics(
+                    toggled: _showOutput,
+                    button: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          _showOutput
+                              ? (widget.entry.output!)
+                              : (widget.entry.output!.length > 160
+                                    ? '${widget.entry.output!.substring(0, 160)}…'
+                                    : widget.entry.output!),
+                          style: OcType.mono(
+                            brightness: c.brightness,
+                            size: 11.5,
+                            color: c.textSecondary,
+                          ),
+                          maxLines: _showOutput ? 24 : 3,
+                          overflow: TextOverflow.fade,
+                        ),
+                        const SizedBox(height: OcSpace.xs),
+                        Row(
+                          children: <Widget>[
+                            Icon(
+                              _showOutput
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              size: 14,
+                              color: c.textTertiary,
+                            ),
+                            const SizedBox(width: OcSpace.xs),
+                            Text(
+                              _showOutput
+                                  ? context.s.showLess
+                                  : context.s.showMore,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: c.textTertiary),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    maxLines: _showOutput ? 24 : 3,
-                    overflow: TextOverflow.fade,
                   ),
                 ),
               ),

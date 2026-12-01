@@ -27,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opencodex/application/providers.dart';
+import 'package:opencodex/core/codex/codex_client.dart';
 import 'package:opencodex/application/session_controller.dart';
 import 'package:opencodex/core/config/app_settings.dart';
 import 'package:opencodex/core/config/mcp_client.dart';
@@ -94,6 +95,18 @@ class FakeRuntimeController extends RuntimeController {
 
   @override
   Future<RuntimeState> build() async => initial;
+
+  // The real start() probes binaries/ffi and hangs in the test env; failing
+  // fast lets panels transition to their real error/retry UI (CR-11).
+  @override
+  Future<CodexClient?> start() async {
+    state = AsyncData(
+      initial.copyWith(
+        status: const RuntimeError('codex binary not found (fake)'),
+      ),
+    );
+    return null;
+  }
 }
 
 class FakeAccountController extends AccountController {
@@ -202,21 +215,17 @@ Future<void> _capture(
   Size size,
   double textScale,
   Widget app,
-  String golden, {
-  bool allowOverflow = false,
-}) async {
+  String golden,
+) async {
   _configureSurface(tester, size, textScale);
   await tester.pumpWidget(app);
   await tester.pump(const Duration(milliseconds: 400));
   await tester.pump(const Duration(milliseconds: 400));
-  // Drain layout exceptions so the framework does not abort the test; in
-  // strict mode any remaining exception (e.g. RenderFlex overflow) fails.
+  // Strict layout guard: ANY remaining exception (RenderFlex overflow etc.)
+  // fails the capture.
   Object? exception = tester.takeException();
   while (exception != null) {
-    if (!allowOverflow) {
-      fail('Layout exception na captura $golden: $exception');
-    }
-    exception = tester.takeException();
+    fail('Layout exception na captura $golden: $exception');
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(golden));
   tester.view.resetPhysicalSize();

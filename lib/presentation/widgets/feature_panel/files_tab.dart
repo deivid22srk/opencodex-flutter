@@ -90,7 +90,7 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
           child: _searching && _results == null
               ? const Center(child: CircularProgressIndicator())
               : (_results?.isEmpty ?? true)
-              ? const _Empty('Nenhum arquivo encontrado.')
+              ? _Empty(context.s.noFilesFound)
               : ListView.builder(
                   padding: const EdgeInsets.all(OcSpace.lg),
                   itemCount: _results!.length,

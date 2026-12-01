@@ -420,10 +420,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.info_outline_rounded,
                   colors: c,
                   children: <Widget>[
-                    const SettingsTile(
+                    SettingsTile(
                       title: 'OpenCodex Flutter',
                       subtitle:
-                          'v0.1.0 · UI em Flutter sobre o core oficial do Codex '
+                          '$ocAppVersion · UI em Flutter sobre o core oficial do Codex '
                           '(app-server rust-v0.172.0 em proot). MIT.',
                       icon: Icons.info_outline_rounded,
                     ),

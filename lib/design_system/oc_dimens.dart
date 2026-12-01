@@ -3,6 +3,10 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+/// App version string shown in the shell footer and Settings (single
+/// source; keep in sync with pubspec.yaml `version`).
+const String ocAppVersion = 'v0.1.5+6';
+
 class OcSpace {
   OcSpace._();
   static const double xs = 4;

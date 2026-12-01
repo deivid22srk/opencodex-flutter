@@ -119,6 +119,21 @@ class AppStrings {
   String get skeletonLoading => get('skeletonLoading');
   String get semanticsCommand => get('semanticsCommand');
   String get semanticsDiffFiles => get('semanticsDiffFiles');
+  String get panelTabModels => get('panelTabModels');
+  String get panelTabSecurity => get('panelTabSecurity');
+  String get panelTabThreads => get('panelTabThreads');
+  String get panelTabFiles => get('panelTabFiles');
+  String get panelTabStatus => get('panelTabStatus');
+  String get panelSubtitle => get('panelSubtitle');
+  String get panelUnavailable => get('panelUnavailable');
+  String get panelLoadError => get('panelLoadError');
+  String get noModels => get('noModels');
+  String get noThreads => get('noThreads');
+  String get configWriteFailed => get('configWriteFailed');
+  String get showMore => get('showMore');
+  String get showLess => get('showLess');
+  String get apiKeyEmpty => get('apiKeyEmpty');
+  String get noFilesFound => get('noFilesFound');
   String stepOf(int current, int total) =>
       (get('setupStepOf'))
           .replaceFirst('%d', '$current')
@@ -301,6 +316,21 @@ class AppStrings {
     'workspaceEmpty': 'Workspace vazio',
     'modelLoadError': 'Não foi possível carregar os modelos. Tente novamente.',
     'featuresTitle': 'Features experimentais',
+    'panelTabModels': 'Modelos',
+    'panelTabSecurity': 'Segurança',
+    'panelTabThreads': 'Conversas',
+    'panelTabFiles': 'Arquivos',
+    'panelTabStatus': 'Status',
+    'panelSubtitle': 'app-server · config real',
+    'panelUnavailable': 'Runtime indisponível',
+    'panelLoadError': 'Não foi possível carregar os dados do app-server.',
+    'noModels': 'Nenhum modelo anunciado pelo app-server.',
+    'noThreads': 'Nenhuma conversa ainda no app-server.',
+    'configWriteFailed': 'Modelo aplicado localmente, mas o app-server não confirmou o config.toml.',
+    'showMore': 'Ver saída',
+    'showLess': 'Recolher',
+    'apiKeyEmpty': 'Informe a chave antes de continuar.',
+    'noFilesFound': 'Nenhum arquivo encontrado.',
     'customizeTitle': 'Customize',
     'customizeSubtitle': 'Plugins, skills e ferramentas do seu ambiente Codex',
     'reloadCatalog': 'Atualizar catálogo',
@@ -490,6 +520,21 @@ class AppStrings {
     'workspaceEmpty': 'Empty workspace',
     'modelLoadError': 'Could not load models. Try again.',
     'featuresTitle': 'Experimental features',
+    'panelTabModels': 'Models',
+    'panelTabSecurity': 'Security',
+    'panelTabThreads': 'Threads',
+    'panelTabFiles': 'Files',
+    'panelTabStatus': 'Status',
+    'panelSubtitle': 'app-server · live config',
+    'panelUnavailable': 'Runtime unavailable',
+    'panelLoadError': 'Could not load app-server data.',
+    'noModels': 'No models advertised by the app-server.',
+    'noThreads': 'No threads in the app-server yet.',
+    'configWriteFailed': 'Model applied locally, but the app-server did not confirm config.toml.',
+    'showMore': 'Show output',
+    'showLess': 'Collapse',
+    'apiKeyEmpty': 'Enter the key before continuing.',
+    'noFilesFound': 'No files found.',
     'customizeTitle': 'Customize',
     'customizeSubtitle': 'Plugins, skills and tools of your Codex environment',
     'reloadCatalog': 'Refresh catalog',

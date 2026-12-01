@@ -2,6 +2,7 @@
 /// (Diff / Terminal / Files) + approval sheet + slash command dispatch.
 library;
 
+import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -293,24 +294,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
             Divider(height: 1, color: c.border),
-            if (!wide)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  for (final (int, String) tab in <(int, String)>[
-                    (0, s.diff),
-                    (1, s.terminal),
-                    (2, s.files),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ActionChip(
-                        label: Text(tab.$2),
-                        onPressed: () => _showPanel(tab.$1),
-                      ),
-                    ),
-                ],
-              ),
+            if (!wide) _ContextTabsRow(onPick: _showPanel, labels: s),
             Composer(
               controller: _composerCtrl,
               turnActive: session.turnActive,
@@ -571,7 +555,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 'model': model,
                 'model_reasoning_effort': effort,
               });
-            } catch (_) {}
+            } catch (e) {
+              // Persist to the local settings even when the server write
+              // fails — but never silently (OC-031).
+              Logger().d('configBatchWrite model: $e');
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.s.configWriteFailed)),
+                );
+              }
+            }
           }
         },
       ),
@@ -936,4 +929,33 @@ abstract class AppSettingsLike {
   String get sandboxMode;
   void apply(String model, String effort);
   void applyPolicy(String policy, String sandbox);
+}
+
+/// Compact-mode context tabs (Diff/Terminal/Arquivos) extracted from the chat
+/// build (OC-036).
+class _ContextTabsRow extends StatelessWidget {
+  const _ContextTabsRow({required this.onPick, required this.labels});
+  final ValueChanged<int> onPick;
+  final AppStrings labels;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        for (final (int, String) tab in <(int, String)>[
+          (0, labels.diff),
+          (1, labels.terminal),
+          (2, labels.files),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: ActionChip(
+              label: Text(tab.$2),
+              onPressed: () => onPick(tab.$1),
+            ),
+          ),
+      ],
+    );
+  }
 }

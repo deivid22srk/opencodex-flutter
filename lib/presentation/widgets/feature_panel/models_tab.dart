@@ -21,6 +21,14 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
     _load();
   }
 
+  late AppStrings _strings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _strings = context.s;
+  }
+
   Future<void> _load() async {
     setState(() {
       _error = null;
@@ -28,7 +36,7 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
     });
     try {
       final CodexClient? client = await widget.ensureClient();
-      if (client == null) throw StateError('Runtime indisponível');
+      if (client == null) throw StateError(_strings.panelUnavailable);
       final List<Map<String, dynamic>> raw = await client.listModels();
       final Map<String, dynamic> config = await client.configRead();
       if (!mounted) return;
@@ -42,7 +50,9 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'model/list · config/read: $e');
+      // Friendly message in the UI; raw detail goes to the log (OC-032).
+      Logger().d('model/list · config/read: $e');
+      setState(() => _error = _strings.panelLoadError);
     }
   }
 
@@ -75,7 +85,7 @@ class _ModelsTabState extends ConsumerState<_ModelsTab> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_models!.isEmpty) {
-      return const _Empty('Nenhum modelo anunciado pelo app-server.');
+      return _Empty(context.s.noModels);
     }
 
     return ListView.separated(

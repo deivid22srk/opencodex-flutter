@@ -200,7 +200,7 @@ class AppShell extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(OcSpace.lg),
                   child: Text(
-                    'v0.1.0',
+                    ocAppVersion,
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ),

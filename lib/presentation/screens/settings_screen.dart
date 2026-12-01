@@ -2,7 +2,6 @@
 /// GitHub, Notificações, Avançado (logs/exports), Sobre.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -455,14 +454,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final List<PlatformFile> files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: <String>['toml', 'txt'],
-        withData: true,
       );
-      if (files.isEmpty) return;
-      final PlatformFile file = files.single;
-      final String? content = file.bytes != null
-          ? utf8.decode(file.bytes!, allowMalformed: true)
-          : (file.path != null ? await File(file.path!).readAsString() : null);
-      if (content == null) return;
+      if (files.isEmpty || files.single.path == null) return;
+      final String content = await File(files.single.path!).readAsString();
       final ConfigImport imported = AppSettingsToml.parse(content);
       if (imported.isEmpty) {
         if (!mounted) return;

@@ -70,16 +70,55 @@ bloqueia `execve` em diretórios do app), ABI `arm64-v8a`.
 
 ## Build
 
+### Integração nativa (caminho principal — branch `feat/native-codex-lib`)
+
+O Codex agora roda **embutido in-process** como `libcodex_mobile.so`
+(app-server vendorizado em `native/codex/`, crate ponte em
+`native/codex_mobile/`). Ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+(ADRs) e [`docs/AUDITORIA.md`](docs/AUDITORIA.md).
+
+Pré-requisitos: Flutter SDK + Android SDK/NDK (r27+) e Rust via `rustup`
+(a toolchain 1.99.1 é fixada em `native/codex_mobile/rust-toolchain.toml`).
+
 ```bash
+# 1. Dart
 flutter pub get
-flutter analyze   # 0 erros / 0 warnings
-flutter test      # 81 testes
-flutter build apk --release            # APK universal (arm64)
+flutter analyze
+flutter test
+
+# 2. Biblioteca nativa (por ABI; precisa do NDK no ANDROID_HOME/ndk/*)
+rustup target add --toolchain 1.99.1 aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk
+cd native/codex_mobile
+export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"   # Android 15+
+cargo ndk --platform 26 -t arm64-v8a -t x86_64 \
+  -o ../../android/app/src/main/jniLibs build --release --lib
+
+# 3. Rust unidade (host, sem NDK)
+cargo test --lib
+
+# 4. APK
 flutter build apk --release --split-per-abi
 ```
 
-O CI (`.github/workflows/build-apk.yml`) roda analyze + testes, gera os dois
-APKs, publica artefatos em todo push em `main` e Release em tags `v*`.
+A `.so` entra em `android/app/src/main/jniLibs/<abi>/` e é empacotada no APK
+pelo Gradle automaticamente (não commite o binário). O transporte proot
+(binário externo + pipes) permanece só como fallback para binários sem a
+`.so` — remoção planejada na fase 6.
+
+### Ambiente local sem Android SDK
+
+`cargo check`/`cargo test` da crate ponte funcionam em host Linux puro
+(`cd native/codex_mobile && cargo test --lib`). O build do APK sempre roda
+no CI.
+
+### CI
+
+O CI (`.github/workflows/build-apk.yml`) roda analyze + testes Dart,
+`cargo fmt --check` + `clippy` + `cargo test` Rust, compila a `.so` por ABI
+(alinhamento 16 KB via RUSTFLAGS), empacota e assina os APKs, publica
+artefatos em todo push em `main` e `feat/**` (e `workflow_dispatch`), Release
+em tags `v*`. Cache Rust via `Swatinem/rust-cache`.
 
 ### Assinatura fixa (v0.1.2)
 

@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart' as ffi_pkg;
 import 'package:path_provider/path_provider.dart';
@@ -40,14 +41,14 @@ class NativeTransportException implements Exception {
   String toString() => 'NativeTransportException($code): $detail';
 }
 
-typedef _OcxVersionNative = ffi.Pointer<ffi.Char> Function();
+typedef _OcxVersionNative = ffi.Pointer<ffi_pkg.Utf8> Function();
 typedef _OcxFreeNative = ffi.Void Function(ffi.Pointer<ffi.Char>);
-typedef _OcxInitNative = ffi.Int32.Function(
+typedef _OcxInitNative = ffi.Int32 Function(
   ffi.Pointer<ffi.Char>,
   ffi.Int64,
   ffi.Pointer<ffi.Void>,
 );
-typedef _OcxSendNative = ffi.Int32.Function(ffi.Pointer<ffi.Char>);
+typedef _OcxSendNative = ffi.Int32 Function(ffi.Pointer<ffi.Char>);
 typedef _OcxShutdownNative = ffi.Int32 Function();
 
 class NativeTransport implements ProcessTransport {

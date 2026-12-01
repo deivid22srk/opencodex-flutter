@@ -248,14 +248,12 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     // JSONL por pipes) permanece só como fallback quando a .so não está
     // empacotada no binário; será removido na fase 6 (paridade alcançada).
     ProcessTransport transport;
-    String transportLabel;
     if (NativeTransport.isAvailable()) {
       final NativeTransport native = await NativeTransport.create(
         providerKey: settings.externalProviderKey,
         githubToken: settings.githubToken,
       );
       transport = native;
-      transportLabel = 'codex nativo (in-process)';
       await _logSub?.cancel();
       _logSub = native.logs.listen((String line) {
         final List<String> logs = <String>[
@@ -275,7 +273,6 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         ),
       );
       transport = proot;
-      transportLabel = 'codex em proot (fallback)';
       await _logSub?.cancel();
       _logSub = proot.logs.listen((String line) {
         final List<String> logs = <String>[
@@ -317,7 +314,6 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         status: const RuntimeRunning(),
       ),
     );
-    _logs.add('runtime ativo: $transportLabel');
     return client;
   }
 

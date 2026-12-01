@@ -11,7 +11,6 @@ futures = { workspace = true }
 http = { workspace = true }
 http-body = "1.0.1"
 httpdate = { workspace = true }
-native-tls = "0.2"
 opentelemetry = { workspace = true }
 reqwest = { workspace = true, features = ["gzip", "json", "rustls-tls", "rustls-tls-native-roots", "stream", "zstd"] }
 rustls = { workspace = true }
@@ -45,6 +44,11 @@ windows-sys = { workspace = true, features = [
 
 [lints]
 workspace = true
+
+# OPENCODEX: native-tls exige OpenSSL no Android (inexistente); o fallback
+# TLS alternativo só existe em desktop. No Android usamos apenas rustls.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+native-tls = "0.2"
 
 [dev-dependencies]
 codex-utils-cargo-bin = { workspace = true }

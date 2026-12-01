@@ -11,6 +11,7 @@ import '../../design_system/oc_palette.dart';
 import '../../design_system/oc_typography.dart';
 import '../../design_system/theme.dart';
 import '../../l10n/app_strings.dart';
+import 'composer_shortcuts.dart';
 
 class SlashCommand {
   const SlashCommand(this.command, this.description, this.action);
@@ -145,102 +146,127 @@ class _ComposerState extends State<Composer> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(OcSpace.lg, 0, OcSpace.lg, OcSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (widget.queuedHint != null && widget.queuedHint!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: OcSpace.sm),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+      child: CallbackShortcuts(
+        bindings: _shortcutBindings(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (widget.queuedHint != null && widget.queuedHint!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: OcSpace.sm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(Icons.schedule_rounded, size: 14, color: c.warning),
+                    const SizedBox(width: 6),
+                    Text(widget.queuedHint!, style: theme.textTheme.labelSmall),
+                  ],
+                ),
+              ),
+            if (mentionMode)
+              _MentionResults(results: _mentionResults, onPick: _insertMention),
+            if (widget.pendingImages.isNotEmpty)
+              _PendingImageStrip(
+                paths: widget.pendingImages,
+                onRemove: widget.onRemoveImage,
+              ),
+            if (slashMode) _SlashHint(query: _slashQuery),
+            Container(
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(OcRadius.composer),
+                border: Border.all(
+                  color: c.borderStrong.withValues(alpha: 0.5),
+                ),
+                boxShadow: OcShadow.composer,
+              ),
+              child: Column(
                 children: <Widget>[
-                  Icon(Icons.schedule_rounded, size: 14, color: c.warning),
-                  const SizedBox(width: 6),
-                  Text(widget.queuedHint!, style: theme.textTheme.labelSmall),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      OcSpace.lg,
+                      6,
+                      OcSpace.md,
+                      0,
+                    ),
+                    child: TextField(
+                      controller: _ctrl,
+                      focusNode: _focus,
+                      maxLines: 5,
+                      minLines: 1,
+                      textInputAction: TextInputAction.send,
+                      keyboardType: TextInputType.multiline,
+                      style: theme.textTheme.bodyLarge,
+                      cursorColor: c.accent,
+                      decoration: InputDecoration(
+                        hintText: context.s.composerHint,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: OcSpace.md,
+                        ),
+                      ),
+                      onSubmitted: (_) => _submit(),
+                      inputFormatters: <TextInputFormatter>[
+                        LengthLimitingTextInputFormatter(20000),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      OcSpace.lg,
+                      0,
+                      OcSpace.md,
+                      OcSpace.md,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        if (widget.onAttachImage != null)
+                          IconButton(
+                            onPressed: widget.onAttachImage,
+                            icon: const Icon(Icons.add_rounded, size: 22),
+                            tooltip: 'Anexar imagem',
+                          ),
+                        ...?widget.trailingChips,
+                        const Spacer(),
+                        _SendButton(
+                          active: widget.turnActive,
+                          colors: c,
+                          onPressed: widget.turnActive
+                              ? widget.onStop
+                              : _submit,
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-          if (mentionMode)
-            _MentionResults(results: _mentionResults, onPick: _insertMention),
-          if (widget.pendingImages.isNotEmpty)
-            _PendingImageStrip(
-              paths: widget.pendingImages,
-              onRemove: widget.onRemoveImage,
-            ),
-          if (slashMode) _SlashHint(query: _slashQuery),
-          Container(
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(OcRadius.composer),
-              border: Border.all(color: c.borderStrong.withValues(alpha: 0.5)),
-              boxShadow: OcShadow.composer,
-            ),
-            child: Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    OcSpace.lg,
-                    6,
-                    OcSpace.md,
-                    0,
-                  ),
-                  child: TextField(
-                    controller: _ctrl,
-                    focusNode: _focus,
-                    maxLines: 5,
-                    minLines: 1,
-                    textInputAction: TextInputAction.send,
-                    keyboardType: TextInputType.multiline,
-                    style: theme.textTheme.bodyLarge,
-                    cursorColor: c.accent,
-                    decoration: InputDecoration(
-                      hintText: context.s.composerHint,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: OcSpace.md,
-                      ),
-                    ),
-                    onSubmitted: (_) => _submit(),
-                    inputFormatters: <TextInputFormatter>[
-                      LengthLimitingTextInputFormatter(20000),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    OcSpace.lg,
-                    0,
-                    OcSpace.md,
-                    OcSpace.md,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      if (widget.onAttachImage != null)
-                        IconButton(
-                          onPressed: widget.onAttachImage,
-                          icon: const Icon(Icons.add_rounded, size: 22),
-                          tooltip: 'Anexar imagem',
-                        ),
-                      ...?widget.trailingChips,
-                      const Spacer(),
-                      _SendButton(
-                        active: widget.turnActive,
-                        colors: c,
-                        onPressed: widget.turnActive ? widget.onStop : _submit,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  /// Binds the pure [ComposerShortcut] table to Flutter's [CallbackShortcuts].
+  /// Ctrl and Cmd variants are both registered (desktop/tablet keyboards).
+  Map<ShortcutActivator, VoidCallback> _shortcutBindings() {
+    return <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+        _focus.requestFocus();
+      },
+      const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
+        _focus.requestFocus();
+      },
+      const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
+      const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
+      const SingleActivator(LogicalKeyboardKey.escape): () {
+        if (widget.turnActive) widget.onStop();
+      },
+    };
   }
 }
 

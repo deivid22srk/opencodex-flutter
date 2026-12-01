@@ -101,6 +101,15 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
 - Testes: `test/conversation_export_test.dart` (todos os tipos, skip de
   streaming, conversa vazia).
 
+### Ciclo 6 — 2026-12-01 (atalhos de teclado)
+
+**Atalhos (era 🟡)**
+- `lib/presentation/widgets/composer_shortcuts.dart`: tabela pura
+  `ComposerShortcut` (Ctrl/Cmd+K foca, Ctrl/Cmd+Enter envia, Esc interrompe)
+  com `resolve()` testável.
+- Composer envolto em `CallbackShortcuts` com `SingleActivator`.
+- Testes: `test/composer_shortcuts_test.dart`.
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

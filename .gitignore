@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# OPENCODEX: build de Rust (crate ponte e vendor)
+native/**/target/
+native/codex_mobile/Cargo.lock.bak

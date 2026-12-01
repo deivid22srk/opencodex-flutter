@@ -13,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/codex/codex_client.dart';
+import '../core/codex/native_transport.dart';
+import '../core/codex/process_transport.dart';
 import '../core/codex/wire_types.dart';
 import '../core/config/app_settings.dart';
 import '../core/config/exec_env.dart';
@@ -82,7 +84,8 @@ class RuntimeState {
 }
 
 class RuntimeController extends AsyncNotifier<RuntimeState> {
-  ProotTransport? _transport;
+  // OPENCODEX: transporte vivo (nativo in-process ou proot fallback).
+  ProcessTransport? _transport;
   CodexClient? _client;
   StreamSubscription<String>? _logSub;
   StreamSubscription<int>? _exitSub;
@@ -240,24 +243,51 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     if (settings.githubToken != null && settings.githubToken!.isNotEmpty) {
       await _ensureGitInstalled(base, healer);
     }
-    final ProotTransport transport = ProotTransport(
-      base,
-      childEnvironment: defaultChildEnvironment(
+    // OPENCODEX: caminho principal = Codex nativo in-process (FFI, sem
+    // processo/stdio — ADR-005). O transporte proot (binário externo +
+    // JSONL por pipes) permanece só como fallback quando a .so não está
+    // empacotada no binário; será removido na fase 6 (paridade alcançada).
+    ProcessTransport transport;
+    String transportLabel;
+    if (NativeTransport.isAvailable()) {
+      final NativeTransport native = await NativeTransport.create(
         providerKey: settings.externalProviderKey,
         githubToken: settings.githubToken,
-      ),
-    );
-    await _logSub?.cancel();
+      );
+      transport = native;
+      transportLabel = 'codex nativo (in-process)';
+      await _logSub?.cancel();
+      _logSub = native.logs.listen((String line) {
+        final List<String> logs = <String>[
+          ...(state.value?.logs ?? <String>[]),
+          line,
+        ];
+        if (logs.length > 500) logs.removeRange(0, logs.length - 500);
+        final RuntimeState? s = state.value;
+        if (s != null) state = AsyncData(s.copyWith(logs: logs));
+      });
+    } else {
+      final ProotTransport proot = ProotTransport(
+        base,
+        childEnvironment: defaultChildEnvironment(
+          providerKey: settings.externalProviderKey,
+          githubToken: settings.githubToken,
+        ),
+      );
+      transport = proot;
+      transportLabel = 'codex em proot (fallback)';
+      await _logSub?.cancel();
+      _logSub = proot.logs.listen((String line) {
+        final List<String> logs = <String>[
+          ...(state.value?.logs ?? <String>[]),
+          line,
+        ];
+        if (logs.length > 500) logs.removeRange(0, logs.length - 500);
+        final RuntimeState? s = state.value;
+        if (s != null) state = AsyncData(s.copyWith(logs: logs));
+      });
+    }
     await _exitSub?.cancel();
-    _logSub = transport.logs.listen((String line) {
-      final List<String> logs = <String>[
-        ...(state.value?.logs ?? <String>[]),
-        line,
-      ];
-      if (logs.length > 500) logs.removeRange(0, logs.length - 500);
-      final RuntimeState? s = state.value;
-      if (s != null) state = AsyncData(s.copyWith(logs: logs));
-    });
     _exitSub = transport.exited.listen((int code) {
       final RuntimeState? s = state.value;
       if (s != null) {
@@ -278,7 +308,7 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
     await transport.start();
     final CodexClient client = CodexClient(transport);
     await client.connect();
-    _transport = transport;
+    _transport = transport is ProotTransport ? transport : null;
     _client = client;
     await _eventSub?.cancel();
     _eventSub = client.events.listen(_events.add, cancelOnError: false);
@@ -287,6 +317,7 @@ class RuntimeController extends AsyncNotifier<RuntimeState> {
         status: const RuntimeRunning(),
       ),
     );
+    _logs.add('runtime ativo: $transportLabel');
     return client;
   }
 

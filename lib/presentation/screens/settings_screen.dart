@@ -31,259 +31,346 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final OcColors c = context.oc;
     final AppStrings s = context.s;
     final AppSettings settings = ref.watch(settingsProvider);
+    final ThemeData theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: c.background,
-      body: ListView(
-        padding: const EdgeInsets.all(OcSpace.lg),
-        children: <Widget>[
-          Text(s.settings, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: OcSpace.lg),
-
-          // ---------------- Conta ----------------
-          _AccountSection(colors: c),
-
-          // ---------------- Aparência ----------------
-          _Section(
-            title: s.theme,
-            colors: c,
-            children: <Widget>[
-              SegmentedButton<OcThemeMode>(
-                segments: <ButtonSegment<OcThemeMode>>[
-                  ButtonSegment<OcThemeMode>(
-                    value: OcThemeMode.dark,
-                    icon: const Icon(Icons.dark_mode_outlined, size: 16),
-                    label: Text(s.dark),
-                  ),
-                  ButtonSegment<OcThemeMode>(
-                    value: OcThemeMode.light,
-                    icon: const Icon(Icons.light_mode_outlined, size: 16),
-                    label: Text(s.light),
-                  ),
-                  ButtonSegment<OcThemeMode>(
-                    value: OcThemeMode.amoled,
-                    icon: const Icon(Icons.contrast, size: 16),
-                    label: Text(s.amoled),
-                  ),
-                  ButtonSegment<OcThemeMode>(
-                    value: OcThemeMode.system,
-                    icon: const Icon(Icons.settings_suggest_outlined, size: 16),
-                    label: Text(s.system),
-                  ),
-                ],
-                selected: <OcThemeMode>{settings.themeMode},
-                onSelectionChanged: (Set<OcThemeMode> sel) =>
-                    _update((AppSettings st) => st.themeMode = sel.first),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                OcSpace.lg,
+                OcSpace.xl,
+                OcSpace.lg,
+                OcSpace.xxxl,
               ),
-              const SizedBox(height: OcSpace.md),
-              Wrap(
-                spacing: 10,
-                children: <Widget>[
-                  for (final (String, Color) accent in ocAccentChoices)
-                    GestureDetector(
-                      onTap: () =>
-                          _update((AppSettings st) => st.accentKey = accent.$1),
-                      child: Container(
-                        width: 32,
-                        height: 32,
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.all(OcSpace.xl),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[c.accentContainer, c.surface],
+                    ),
+                    borderRadius: BorderRadius.circular(OcRadius.xl),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: accent.$2,
-                          shape: BoxShape.circle,
-                          border: settings.accentKey == accent.$1
-                              ? Border.all(color: c.textPrimary, width: 2.5)
-                              : Border.all(color: c.border, width: 1),
+                          color: c.surfaceOverlay,
+                          borderRadius: BorderRadius.circular(OcRadius.md),
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          color: c.accent,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: OcSpace.lg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'PREFERÊNCIAS DO APP',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: c.accent,
+                                letterSpacing: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: OcSpace.xs),
+                            Text(
+                              s.settings,
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: OcSpace.xs),
+                            Text(
+                              'Personalize sua conta, aparência e ambiente de trabalho.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: OcSpace.xl),
+
+                // ---------------- Conta ----------------
+                _AccountSection(colors: c),
+
+                // ---------------- Aparência ----------------
+                _Section(
+                  title: s.theme,
+                  icon: Icons.palette_outlined,
+                  colors: c,
+                  children: <Widget>[
+                    SegmentedButton<OcThemeMode>(
+                      segments: <ButtonSegment<OcThemeMode>>[
+                        ButtonSegment<OcThemeMode>(
+                          value: OcThemeMode.dark,
+                          icon: const Icon(Icons.dark_mode_outlined, size: 16),
+                          label: Text(s.dark),
+                        ),
+                        ButtonSegment<OcThemeMode>(
+                          value: OcThemeMode.light,
+                          icon: const Icon(Icons.light_mode_outlined, size: 16),
+                          label: Text(s.light),
+                        ),
+                        ButtonSegment<OcThemeMode>(
+                          value: OcThemeMode.amoled,
+                          icon: const Icon(Icons.contrast, size: 16),
+                          label: Text(s.amoled),
+                        ),
+                        ButtonSegment<OcThemeMode>(
+                          value: OcThemeMode.system,
+                          icon: const Icon(
+                            Icons.settings_suggest_outlined,
+                            size: 16,
+                          ),
+                          label: Text(s.system),
+                        ),
+                      ],
+                      selected: <OcThemeMode>{settings.themeMode},
+                      onSelectionChanged: (Set<OcThemeMode> sel) =>
+                          _update((AppSettings st) => st.themeMode = sel.first),
+                    ),
+                    const SizedBox(height: OcSpace.md),
+                    Wrap(
+                      spacing: 10,
+                      children: <Widget>[
+                        for (final (String, Color) accent in ocAccentChoices)
+                          GestureDetector(
+                            onTap: () => _update(
+                              (AppSettings st) => st.accentKey = accent.$1,
+                            ),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: accent.$2,
+                                shape: BoxShape.circle,
+                                border: settings.accentKey == accent.$1
+                                    ? Border.all(
+                                        color: c.textPrimary,
+                                        width: 2.5,
+                                      )
+                                    : Border.all(color: c.border, width: 1),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: OcSpace.md),
+                    SettingsTile(
+                      title: s.language,
+                      icon: Icons.language_rounded,
+                      subtitle: settings.language == 'en'
+                          ? 'English'
+                          : settings.language == 'pt'
+                          ? 'Português (Brasil)'
+                          : 'Sistema',
+                      trailing: PopupMenuButton<String>(
+                        initialValue: settings.language,
+                        onSelected: (String v) =>
+                            _update((AppSettings st) => st.language = v),
+                        itemBuilder: (BuildContext ctx) =>
+                            const <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: 'system',
+                                child: Text('Sistema'),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'pt',
+                                child: Text('Português (Brasil)'),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'en',
+                                child: Text('English'),
+                              ),
+                            ],
+                        icon: const Icon(Icons.expand_more_rounded, size: 20),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // ---------------- Modelos ----------------
+                _Section(
+                  title: s.model,
+                  icon: Icons.psychology_outlined,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: s.model,
+                      icon: Icons.psychology_outlined,
+                      subtitle: settings.defaultModel,
+                      trailing: const Icon(Icons.expand_more_rounded, size: 20),
+                      onTap: () => _editText(
+                        context.s.model,
+                        settings.defaultModel,
+                        (AppSettings st, String v) => st.defaultModel = v,
+                      ),
+                    ),
+                    SettingsTile(
+                      title: s.reasoningEffort,
+                      icon: Icons.speed_outlined,
+                      subtitle: settings.reasoningEffort,
+                      trailing: const Icon(Icons.expand_more_rounded, size: 20),
+                      onTap: () => _editText(
+                        context.s.reasoningEffort,
+                        settings.reasoningEffort,
+                        (AppSettings st, String v) => st.reasoningEffort = v,
+                      ),
+                    ),
+                    SettingsTile(
+                      title: 'Pesquisa na web',
+                      icon: Icons.travel_explore_rounded,
+                      subtitle:
+                          'Ferramenta opcional quando suportada pelo provedor',
+                      trailing: Switch(
+                        value: settings.webSearchEnabled,
+                        onChanged: (bool v) => _update(
+                          (AppSettings st) => st.webSearchEnabled = v,
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: OcSpace.md),
-              SettingsTile(
-                title: s.language,
-                icon: Icons.language_rounded,
-                subtitle: settings.language == 'en'
-                    ? 'English'
-                    : settings.language == 'pt'
-                    ? 'Português (Brasil)'
-                    : 'Sistema',
-                trailing: PopupMenuButton<String>(
-                  initialValue: settings.language,
-                  onSelected: (String v) =>
-                      _update((AppSettings st) => st.language = v),
-                  itemBuilder: (BuildContext ctx) =>
-                      const <PopupMenuEntry<String>>[
-                        PopupMenuItem<String>(
-                          value: 'system',
-                          child: Text('Sistema'),
+                  ],
+                ),
+
+                // ---------------- Provedor externo ----------------
+                _Section(
+                  title: 'Provedor externo (OpenAI-compatível)',
+                  icon: Icons.hub_outlined,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: 'Base URL',
+                      icon: Icons.link_rounded,
+                      subtitle:
+                          settings.compatBaseUrl ?? 'https://api.openai.com/v1',
+                      onTap: () => _editText(
+                        'Base URL',
+                        settings.compatBaseUrl ?? 'https://api.openai.com/v1',
+                        (AppSettings st, String v) => st.compatBaseUrl = v,
+                      ),
+                    ),
+                    SettingsTile(
+                      title: 'Modelo (compat)',
+                      icon: Icons.dns_outlined,
+                      subtitle: settings.compatModel ?? 'gpt-5-codex',
+                      onTap: () => _editText(
+                        'Modelo (compat)',
+                        settings.compatModel ?? 'gpt-5-codex',
+                        (AppSettings st, String v) => st.compatModel = v,
+                      ),
+                    ),
+                    SettingsTile(
+                      title: 'Chave de API',
+                      icon: Icons.key_rounded,
+                      subtitle:
+                          (settings.externalProviderKey != null ||
+                              settings.compatApiKey != null)
+                          ? 'configurada (armazenamento seguro)'
+                          : 'não configurada',
+                      onTap: () => _editSecret('Chave de API'),
+                    ),
+                    SettingsTile(
+                      title: 'Provedores no config.toml',
+                      icon: Icons.list_alt_rounded,
+                      subtitle:
+                          '${settings.externalProviders.length} provedor(es)',
+                      onTap: _showProviders,
+                    ),
+                  ],
+                ),
+
+                // ---------------- GitHub ----------------
+                _Section(
+                  title: 'GitHub',
+                  icon: Icons.code_rounded,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: 'Token (GITHUB_TOKEN do ambiente)',
+                      icon: Icons.account_circle_outlined,
+                      subtitle: settings.githubToken != null
+                          ? 'configurado · reinicie o ambiente para aplicar'
+                          : 'não configurado',
+                      onTap: () => _editSecret('GitHub token'),
+                    ),
+                  ],
+                ),
+
+                // ---------------- Notificações ----------------
+                _Section(
+                  title: s.notifications,
+                  icon: Icons.notifications_none_rounded,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: 'Notificar fim de turno',
+                      icon: Icons.notifications_outlined,
+                      trailing: Switch(
+                        value: settings.notifyOnTurnComplete,
+                        onChanged: (bool v) => _update(
+                          (AppSettings st) => st.notifyOnTurnComplete = v,
                         ),
-                        PopupMenuItem<String>(
-                          value: 'pt',
-                          child: Text('Português (Brasil)'),
-                        ),
-                        PopupMenuItem<String>(
-                          value: 'en',
-                          child: Text('English'),
-                        ),
-                      ],
-                  icon: const Icon(Icons.expand_more_rounded, size: 20),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
 
-          // ---------------- Modelos ----------------
-          _Section(
-            title: s.model,
-            colors: c,
-            children: <Widget>[
-              SettingsTile(
-                title: s.model,
-                icon: Icons.psychology_outlined,
-                subtitle: settings.defaultModel,
-                trailing: const Icon(Icons.expand_more_rounded, size: 20),
-                onTap: () => _editText(
-                  context.s.model,
-                  settings.defaultModel,
-                  (AppSettings st, String v) => st.defaultModel = v,
+                // ---------------- Ambiente ----------------
+                _Section(
+                  title: s.runtime,
+                  icon: Icons.memory_rounded,
+                  colors: c,
+                  children: <Widget>[
+                    SettingsTile(
+                      title: s.importCodex,
+                      icon: Icons.upload_file_outlined,
+                      subtitle: 'tar.gz oficial (musl aarch64) via seletor',
+                      onTap: () => _importCodex(),
+                    ),
+                    SettingsTile(
+                      title: s.repairEnvironment,
+                      icon: Icons.build_circle_outlined,
+                      subtitle: s.repairEnvironmentDone.replaceAll('.', ''),
+                      onTap: () => _repairEnvironment(),
+                    ),
+                  ],
                 ),
-              ),
-              SettingsTile(
-                title: s.reasoningEffort,
-                icon: Icons.speed_outlined,
-                subtitle: settings.reasoningEffort,
-                trailing: const Icon(Icons.expand_more_rounded, size: 20),
-                onTap: () => _editText(
-                  context.s.reasoningEffort,
-                  settings.reasoningEffort,
-                  (AppSettings st, String v) => st.reasoningEffort = v,
-                ),
-              ),
-              SettingsTile(
-                title: 'Pesquisa na web',
-                icon: Icons.travel_explore_rounded,
-                subtitle: 'Ferramenta opcional quando suportada pelo provedor',
-                trailing: Switch(
-                  value: settings.webSearchEnabled,
-                  onChanged: (bool v) =>
-                      _update((AppSettings st) => st.webSearchEnabled = v),
-                ),
-              ),
-            ],
-          ),
 
-          // ---------------- Provedor externo ----------------
-          _Section(
-            title: 'Provedor externo (OpenAI-compatível)',
-            colors: c,
-            children: <Widget>[
-              SettingsTile(
-                title: 'Base URL',
-                icon: Icons.link_rounded,
-                subtitle: settings.compatBaseUrl ?? 'https://api.openai.com/v1',
-                onTap: () => _editText(
-                  'Base URL',
-                  settings.compatBaseUrl ?? 'https://api.openai.com/v1',
-                  (AppSettings st, String v) => st.compatBaseUrl = v,
+                // ---------------- Sobre ----------------
+                _Section(
+                  title: 'Sobre',
+                  icon: Icons.info_outline_rounded,
+                  colors: c,
+                  children: <Widget>[
+                    const SettingsTile(
+                      title: 'OpenCodex Flutter',
+                      subtitle:
+                          'v0.1.0 · UI em Flutter sobre o core oficial do Codex '
+                          '(app-server rust-v0.172.0 em proot). MIT.',
+                      icon: Icons.info_outline_rounded,
+                    ),
+                  ],
                 ),
-              ),
-              SettingsTile(
-                title: 'Modelo (compat)',
-                icon: Icons.dns_outlined,
-                subtitle: settings.compatModel ?? 'gpt-5-codex',
-                onTap: () => _editText(
-                  'Modelo (compat)',
-                  settings.compatModel ?? 'gpt-5-codex',
-                  (AppSettings st, String v) => st.compatModel = v,
-                ),
-              ),
-              SettingsTile(
-                title: 'Chave de API',
-                icon: Icons.key_rounded,
-                subtitle:
-                    (settings.externalProviderKey != null ||
-                        settings.compatApiKey != null)
-                    ? 'configurada (armazenamento seguro)'
-                    : 'não configurada',
-                onTap: () => _editSecret('Chave de API'),
-              ),
-              SettingsTile(
-                title: 'Provedores no config.toml',
-                icon: Icons.list_alt_rounded,
-                subtitle: '${settings.externalProviders.length} provedor(es)',
-                onTap: _showProviders,
-              ),
-            ],
+              ],
+            ),
           ),
-
-          // ---------------- GitHub ----------------
-          _Section(
-            title: 'GitHub',
-            colors: c,
-            children: <Widget>[
-              SettingsTile(
-                title: 'Token (GITHUB_TOKEN do ambiente)',
-                icon: Icons.account_circle_outlined,
-                subtitle: settings.githubToken != null
-                    ? 'configurado · reinicie o ambiente para aplicar'
-                    : 'não configurado',
-                onTap: () => _editSecret('GitHub token'),
-              ),
-            ],
-          ),
-
-          // ---------------- Notificações ----------------
-          _Section(
-            title: s.notifications,
-            colors: c,
-            children: <Widget>[
-              SettingsTile(
-                title: 'Notificar fim de turno',
-                icon: Icons.notifications_outlined,
-                trailing: Switch(
-                  value: settings.notifyOnTurnComplete,
-                  onChanged: (bool v) =>
-                      _update((AppSettings st) => st.notifyOnTurnComplete = v),
-                ),
-              ),
-            ],
-          ),
-
-          // ---------------- Ambiente ----------------
-          _Section(
-            title: s.runtime,
-            colors: c,
-            children: <Widget>[
-              SettingsTile(
-                title: s.importCodex,
-                icon: Icons.upload_file_outlined,
-                subtitle: 'tar.gz oficial (musl aarch64) via seletor',
-                onTap: () => _importCodex(),
-              ),
-              SettingsTile(
-                title: s.repairEnvironment,
-                icon: Icons.build_circle_outlined,
-                subtitle: s.repairEnvironmentDone.replaceAll('.', ''),
-                onTap: () => _repairEnvironment(),
-              ),
-            ],
-          ),
-
-          // ---------------- Sobre ----------------
-          _Section(
-            title: 'Sobre',
-            colors: c,
-            children: <Widget>[
-              const SettingsTile(
-                title: 'OpenCodex Flutter',
-                subtitle:
-                    'v0.1.0 · UI em Flutter sobre o core oficial do Codex '
-                    '(app-server rust-v0.172.0 em proot). MIT.',
-                icon: Icons.info_outline_rounded,
-              ),
-            ],
-          ),
-          const SizedBox(height: OcSpace.xxxl),
-        ],
+        ),
       ),
     );
   }
@@ -434,30 +521,61 @@ class _Section extends StatelessWidget {
     required this.title,
     required this.colors,
     required this.children,
+    this.icon = Icons.settings_outlined,
   });
   final String title;
   final OcColors colors;
   final List<Widget> children;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SectionHeader(
-          title: title,
-          padding: const EdgeInsets.fromLTRB(0, OcSpace.xl, 0, OcSpace.sm),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: OcSpace.md),
+      child: Container(
+        padding: const EdgeInsets.all(OcSpace.md),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(OcRadius.lg),
+          border: Border.all(color: colors.border),
         ),
-        Container(
-          padding: const EdgeInsets.all(OcSpace.lg),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(OcRadius.lg),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(children: children),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                OcSpace.sm,
+                OcSpace.xs,
+                OcSpace.sm,
+                OcSpace.sm,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.accentContainer,
+                      borderRadius: BorderRadius.circular(OcRadius.sm),
+                    ),
+                    child: Icon(icon, size: 18, color: colors.accent),
+                  ),
+                  const SizedBox(width: OcSpace.md),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: colors.border),
+            const SizedBox(height: OcSpace.xs),
+            ...children,
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -477,6 +595,7 @@ class _AccountSection extends ConsumerWidget {
 
     return _Section(
       title: s.accountSection,
+      icon: Icons.person_outline_rounded,
       colors: colors,
       children: <Widget>[
         SettingsTile(

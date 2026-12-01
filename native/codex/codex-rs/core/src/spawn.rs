@@ -62,6 +62,29 @@ pub(crate) async fn spawn_child_async(request: SpawnChildRequest<'_>) -> std::io
     } = request;
 
     env.retain(|name, _| !is_non_inheritable_env_var(name));
+    if let Some(network) = network {
+        network.apply_to_env(&mut env);
+    }
+
+    // OPENCODEX: no Android, os comandos do agente executam DENTRO do Debian
+    // (proot) — é o que permite apt/git/python no app (ADR-006). O env é
+    // embutido no argv (`/usr/bin/env -i`), como o ProotTransport do app faz;
+    // os demais alvos preservam o comportamento upstream byte a byte.
+    #[cfg(target_os = "android")]
+    let (program, args, arg0, cwd, env) = {
+        let arg0 = arg0.map(str::to_string);
+        let cwd = cwd.as_path().to_path_buf();
+        match crate::ocx_debian::debian_runtime_from_env() {
+            Some(runtime) => {
+                let (program, args, cwd, env) =
+                    crate::ocx_debian::wrap_command_for_debian(&runtime, program, args, &cwd, env);
+                (program, args, None::<String>, cwd, env)
+            }
+            None => (program, args, arg0, cwd, env),
+        }
+    };
+    #[cfg(not(target_os = "android"))]
+    let (program, args, arg0, cwd, env) = (program, args, arg0, cwd.as_path().to_path_buf(), env);
 
     // Both command arguments and environment variables can contain credentials.
     trace!(
@@ -83,13 +106,10 @@ pub(crate) async fn spawn_child_async(request: SpawnChildRequest<'_>) -> std::io
     };
     #[cfg(unix)]
     if let Some(arg0) = arg0 {
-        cmd.arg0(arg0);
+        cmd.arg0(arg0.as_str());
     }
     cmd.args(args);
     cmd.current_dir(cwd);
-    if let Some(network) = network {
-        network.apply_to_env(&mut env);
-    }
     cmd.env_clear();
     cmd.envs(env);
 

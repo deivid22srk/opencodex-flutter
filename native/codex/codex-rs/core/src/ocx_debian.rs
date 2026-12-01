@@ -281,8 +281,11 @@ mod ocx_debian_tests {
     #[test]
     fn debian_runtime_requires_configured_env() {
         // Sem OCX_DEBIAN_ROOTFS/OCX_PROOT no processo de teste: None.
-        std::env::remove_var("OCX_DEBIAN_ROOTFS");
-        std::env::remove_var("OCX_PROOT");
+        // SAFETY: thread única do runner de testes; vars de teste ocx_*.
+        unsafe {
+            std::env::remove_var("OCX_DEBIAN_ROOTFS");
+            std::env::remove_var("OCX_PROOT");
+        }
         assert!(debian_runtime_from_env().is_none());
     }
 }

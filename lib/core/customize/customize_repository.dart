@@ -192,8 +192,32 @@ class CustomizeRepository {
         if (error.code != -32601) rethrow;
       }
     } catch (error) {
-      diagnostic = 'Catálogo de plugins indisponível: $error';
+      diagnostic = _pluginCatalogError(error);
+      // The remote catalog can time out while locally installed plugins remain
+      // available. Load those independently so the tab is still useful.
+      try {
+        final Object? installed = await client.request(
+          'plugin/installed',
+          <String, dynamic>{
+            'cwds': <String>[workspace],
+          },
+        );
+        plugins = _parsePluginMarketplaces(installed)
+            .where((CustomizePlugin plugin) => plugin.installed)
+            .toList();
+      } catch (_) {
+        // Keep the catalog diagnostic; the installed list is only a fallback.
+      }
     }
+  }
+
+  String _pluginCatalogError(Object error) {
+    if (error is RpcException && error.code == -1) {
+      return 'O catálogo remoto do Codex não respondeu em 60 s. Ele usa sua '
+          'sessão Codex/ChatGPT; o token GitHub autentica Git e não é usado '
+          'para listar plugins. Não é necessário configurar um servidor MCP.';
+    }
+    return 'Catálogo de plugins indisponível: $error';
   }
 
   Future<void> searchPlugins(String term, {int? sequence}) async {

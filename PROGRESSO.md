@@ -119,6 +119,17 @@ do `path`). Segundo warning fatal (`section!`) corrigido em 792312e — Analyze 
   (comando/status e “diferenças em N arquivos”).
 - Alvos de toque ≥48dp e contraste do tema claro ficam no backlog (P2).
 
+### Ciclo 8 — 2026-12-01 (review com alvo configurável)
+
+**`review/start` com alvo (era fixo em uncommittedChanges)**
+- `lib/core/codex/review_target.dart`: `ReviewTarget` (uncommittedChanges /
+  baseBranch / commit / custom) gera o wire `ReviewTarget` e valida `isComplete`.
+- `CodexClient.startReview([target])`; `SessionController.startReview([target])`
+  com notice por tipo.
+- Chat: botão de review abre seletor (4 opções) + diálogo para branch/SHA/
+  instruções.
+- Testes: `test/review_target_test.dart`.
+
 ## Limitações conhecidas (honestas)
 
 - Sem Flutter SDK local (arm64 Termux): validação de compilação 100% via CI.

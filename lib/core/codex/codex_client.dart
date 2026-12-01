@@ -14,6 +14,7 @@ import 'package:logger/logger.dart';
 
 import '../runtime/runtime_manager.dart';
 import 'process_transport.dart';
+import 'review_target.dart';
 import 'wire_types.dart';
 
 final Logger _log = Logger(
@@ -379,12 +380,18 @@ class CodexClient {
     await call('thread/compact/start', <String, dynamic>{'threadId': id});
   }
 
-  /// `/review` — reviews uncommitted changes of the workspace.
-  Future<void> startReview() async {
+  /// `/review` — reviews uncommitted changes by default; pass a [target] to
+  /// review a base branch, a commit or custom instructions (CLI parity).
+  Future<void> startReview([
+    ReviewTarget target = const ReviewTarget.uncommittedChanges(),
+  ]) async {
     final String id = threadId ?? (throw StateError('Nenhuma thread ativa'));
+    if (!target.isComplete) {
+      throw ArgumentError('Alvo de review incompleto');
+    }
     await call('review/start', <String, dynamic>{
       'threadId': id,
-      'target': <String, dynamic>{'type': 'uncommittedChanges'},
+      'target': target.toJson(),
     });
   }
 

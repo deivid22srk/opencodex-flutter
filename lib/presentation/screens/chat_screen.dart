@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../application/providers.dart';
 import '../../application/session_controller.dart';
 import '../../core/codex/codex_client.dart';
+import '../../core/codex/review_target.dart';
 import '../../core/config/app_settings.dart';
 import '../../core/config/conversation_export.dart';
 import '../../core/codex/wire_types.dart';
@@ -201,7 +202,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             IconButton(
               tooltip: s.review,
               icon: const Icon(Icons.rate_review_outlined, size: 20),
-              onPressed: () => ref.read(sessionProvider.notifier).startReview(),
+              onPressed: _showReviewPicker,
             ),
           ],
         ),
@@ -427,6 +428,96 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         },
       ),
     );
+  }
+
+  /// Review target picker (CLI parity: working tree, base branch, commit,
+  /// custom instructions).
+  Future<void> _showReviewPicker() async {
+    final SessionController session = ref.read(sessionProvider.notifier);
+    final ReviewTargetKind? kind = await showModalBottomSheet<ReviewTargetKind>(
+      context: context,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(OcSpace.lg),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.rate_review_outlined, size: 20),
+                  const SizedBox(width: OcSpace.sm),
+                  Text(
+                    context.s.review,
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.pending_actions_rounded),
+              title: const Text('Alterações não commitadas'),
+              onTap: () =>
+                  Navigator.of(ctx).pop(ReviewTargetKind.uncommittedChanges),
+            ),
+            ListTile(
+              leading: const Icon(Icons.alt_route_rounded),
+              title: const Text('Comparar com uma branch base'),
+              onTap: () => Navigator.of(ctx).pop(ReviewTargetKind.baseBranch),
+            ),
+            ListTile(
+              leading: const Icon(Icons.commit_rounded),
+              title: const Text('Revisar um commit'),
+              onTap: () => Navigator.of(ctx).pop(ReviewTargetKind.commit),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_note_rounded),
+              title: const Text('Instruções personalizadas'),
+              onTap: () => Navigator.of(ctx).pop(ReviewTargetKind.custom),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    switch (kind) {
+      case ReviewTargetKind.uncommittedChanges:
+        await session.startReview(const ReviewTarget.uncommittedChanges());
+      case ReviewTargetKind.baseBranch:
+        final String? branch = await _askText('Branch base', 'main');
+        if (branch != null)
+          await session.startReview(ReviewTarget.baseBranch(branch));
+      case ReviewTargetKind.commit:
+        final String? sha = await _askText('SHA do commit', '');
+        if (sha != null) await session.startReview(ReviewTarget.commit(sha));
+      case ReviewTargetKind.custom:
+        final String? instructions = await _askText('Instruções do review', '');
+        if (instructions != null) {
+          await session.startReview(ReviewTarget.custom(instructions));
+        }
+    }
+  }
+
+  Future<String?> _askText(String title, String initial) async {
+    final TextEditingController ctrl = TextEditingController(text: initial);
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: ctrl, autofocus: true),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(context.s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: Text(context.s.confirm),
+          ),
+        ],
+      ),
+    );
+    return (result != null && result.isNotEmpty) ? result : null;
   }
 
   void _showModelPicker() {

@@ -57,7 +57,7 @@ Legenda: ✅ implementado · 🟡 parcial (justificado) · ❌ não aplicável (
 | Aplicação de patches (`apply`) | ✅ | Aplicador próprio de unified diff (parser + applyHunks) testado; usado no compat e exibido nos cards. |
 | Integração Git | 🟡 | Git é instalado no primeiro arranque do runtime com token configurado; `GITHUB_TOKEN` fica no ambiente filho e autentica remotos HTTPS de `github.com`. O token deve ser cadastrado em Settings > GitHub e o runtime reiniciado após alterações. |
 | Terminal integrado | ✅ | Aba Terminal com comandos, stdout/stderr, exit code, duração, cópia. |
-| Modo de revisão | ✅ | `/review` → `review/start`. |
+| Modo de revisão | ✅ | `/review` → `review/start`. Seletor de alvo (paridade CLI): alterações não commitadas, branch base, commit (SHA) ou instruções personalizadas via `ReviewTarget`. |
 
 ## Configuração
 

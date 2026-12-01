@@ -12,6 +12,7 @@ import 'package:logger/logger.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/codex/codex_client.dart';
+import '../core/codex/review_target.dart';
 import '../core/codex/turn_state_machine.dart';
 import '../core/codex/wire_types.dart';
 import '../core/config/app_settings.dart';
@@ -499,12 +500,20 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  Future<void> startReview() async {
+  Future<void> startReview([
+    ReviewTarget target = const ReviewTarget.uncommittedChanges(),
+  ]) async {
     final CodexClient? client = await _ensureClient();
     if (client == null) return;
     try {
-      await client.startReview();
-      _appendNotice('Revisando alterações não commitadas…');
+      await client.startReview(target);
+      _appendNotice(switch (target.kind) {
+        ReviewTargetKind.uncommittedChanges =>
+          'Revisando alterações não commitadas...',
+        ReviewTargetKind.baseBranch => 'Revisando contra ${target.value}...',
+        ReviewTargetKind.commit => 'Revisando commit ${target.value}...',
+        ReviewTargetKind.custom => 'Revisando: ${target.value}',
+      });
     } catch (e) {
       state = state.copyWith(lastError: 'review/start falhou: $e');
     }

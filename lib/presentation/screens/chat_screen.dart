@@ -129,120 +129,155 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     final bool wide = MediaQuery.sizeOf(context).width >= 1100;
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Row(
-          children: <Widget>[
-            Flexible(
-              child: Text(
-                session.threads
-                        .where((t) => t.id == session.activeThreadId)
-                        .firstOrNull
-                        ?.title ??
-                    s.newThread,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          IconButton(
-            tooltip: s.x11Title,
-            icon: const Icon(Icons.desktop_windows_outlined, size: 20),
-            onPressed: () => context.go('/x11'),
-          ),
-          IconButton(
-            tooltip: s.featurePanelTitle,
-            icon: const Icon(Icons.tune_rounded, size: 20),
-            onPressed: () =>
-                showFeaturePanel(context, composerController: _composerCtrl),
-          ),
-          IconButton(
-            tooltip: s.commandPalette,
-            icon: const Icon(Icons.terminal_rounded, size: 20),
-            onPressed: _showHelp,
-          ),
-          IconButton(
-            tooltip: s.fork,
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            onPressed: () => ref.read(sessionProvider.notifier).forkThread(),
-          ),
-          IconButton(
-            tooltip: s.review,
-            icon: const Icon(Icons.rate_review_outlined, size: 20),
-            onPressed: () => ref.read(sessionProvider.notifier).startReview(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: wide
-                ? Row(
-                    children: <Widget>[
-                      Expanded(
-                        flex: 3,
-                        child: _Timeline(
-                          entries: session.entries,
-                          controller: _scroll,
-                        ),
-                      ),
-                      VerticalDivider(width: 1, color: c.border),
-                      SizedBox(
-                        width: 400,
-                        child: _ContextPanel(session: session, initialTab: 0),
-                      ),
-                    ],
-                  )
-                : _Timeline(entries: session.entries, controller: _scroll),
-          ),
-          Divider(height: 1, color: c.border),
-          if (!wide)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                for (final (int, String) tab in const <(int, String)>[
-                  (0, 'Diff'),
-                  (1, 'Terminal'),
-                  (2, 'Arquivos'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ActionChip(
-                      label: Text(tab.$2),
-                      onPressed: () => _showPanel(tab.$1),
-                    ),
-                  ),
-              ],
-            ),
-          Composer(
-            controller: _composerCtrl,
-            turnActive: session.turnActive,
-            onSend: (String text) {
-              ref.read(sessionProvider.notifier).send(text);
-              _scrollDown();
-            },
-            onStop: () => ref.read(sessionProvider.notifier).interrupt(),
-            onSlashCommand: _dispatchSlash,
-            queuedHint: session.turnActive ? s.queuedMessage : null,
-            fileSearch: (String query) async {
-              final CodexClient? client = ref
-                  .read(runtimeProvider.notifier)
-                  .client;
-              if (client != null) return client.fuzzyFileSearch(query);
-              return const <String>[];
-            },
-            trailingChips: <Widget>[
-              _ModelChip(
-                label:
-                    '${ref.read(settingsProvider).defaultModel} · ${ref.read(settingsProvider).reasoningEffort}',
-                onTap: _showModelPicker,
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && mounted) context.go('/');
+      },
+      child: Scaffold(
+        backgroundColor: c.background,
+        appBar: AppBar(
+          title: Row(
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  session.threads
+                          .where((t) => t.id == session.activeThreadId)
+                          .firstOrNull
+                          ?.title ??
+                      s.newThread,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
-        ],
+          actions: <Widget>[
+            IconButton(
+              tooltip: s.x11Title,
+              icon: const Icon(Icons.desktop_windows_outlined, size: 20),
+              onPressed: () => context.go('/x11'),
+            ),
+            IconButton(
+              tooltip: s.featurePanelTitle,
+              icon: const Icon(Icons.tune_rounded, size: 20),
+              onPressed: () =>
+                  showFeaturePanel(context, composerController: _composerCtrl),
+            ),
+            IconButton(
+              tooltip: s.commandPalette,
+              icon: const Icon(Icons.terminal_rounded, size: 20),
+              onPressed: _showHelp,
+            ),
+            IconButton(
+              tooltip: s.fork,
+              icon: const Icon(Icons.copy_rounded, size: 20),
+              onPressed: () => ref.read(sessionProvider.notifier).forkThread(),
+            ),
+            IconButton(
+              tooltip: s.review,
+              icon: const Icon(Icons.rate_review_outlined, size: 20),
+              onPressed: () => ref.read(sessionProvider.notifier).startReview(),
+            ),
+          ],
+        ),
+        body: Column(
+          children: <Widget>[
+            Expanded(
+              child: wide
+                  ? Row(
+                      children: <Widget>[
+                        Expanded(
+                          flex: 3,
+                          child: _Timeline(
+                            entries: session.entries,
+                            controller: _scroll,
+                          ),
+                        ),
+                        VerticalDivider(width: 1, color: c.border),
+                        SizedBox(
+                          width: 400,
+                          child: _ContextPanel(session: session, initialTab: 0),
+                        ),
+                      ],
+                    )
+                  : _Timeline(entries: session.entries, controller: _scroll),
+            ),
+            if (session.turnActive)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  OcSpace.lg,
+                  OcSpace.sm,
+                  OcSpace.lg,
+                  OcSpace.sm,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.accent,
+                      ),
+                    ),
+                    const SizedBox(width: OcSpace.sm),
+                    Text(
+                      s.turnWorking,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: c.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Divider(height: 1, color: c.border),
+            if (!wide)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  for (final (int, String) tab in const <(int, String)>[
+                    (0, 'Diff'),
+                    (1, 'Terminal'),
+                    (2, 'Arquivos'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ActionChip(
+                        label: Text(tab.$2),
+                        onPressed: () => _showPanel(tab.$1),
+                      ),
+                    ),
+                ],
+              ),
+            Composer(
+              controller: _composerCtrl,
+              turnActive: session.turnActive,
+              onSend: (String text) {
+                ref.read(sessionProvider.notifier).send(text);
+                _scrollDown();
+              },
+              onStop: () => ref.read(sessionProvider.notifier).interrupt(),
+              onSlashCommand: _dispatchSlash,
+              queuedHint: session.turnActive ? s.queuedMessage : null,
+              fileSearch: (String query) async {
+                final CodexClient? client = ref
+                    .read(runtimeProvider.notifier)
+                    .client;
+                if (client != null) return client.fuzzyFileSearch(query);
+                return const <String>[];
+              },
+              trailingChips: <Widget>[
+                _ModelChip(
+                  label:
+                      '${ref.read(settingsProvider).defaultModel} · ${ref.read(settingsProvider).reasoningEffort}',
+                  onTap: _showModelPicker,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

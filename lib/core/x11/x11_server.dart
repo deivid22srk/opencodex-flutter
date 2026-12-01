@@ -163,10 +163,22 @@ class X11ServerController {
   /// Shell script that starts Xvfb, then x11vnc in the foreground, keeping the
   /// X server alive and cleaning it up on exit. Pure for easy testing.
   String buildStartScript() => <String>[
-    'Xvfb $display -screen 0 ${width}x${height}x24 -nolisten tcp &',
+    // proot rootfs images do not always contain the X socket directory.
+    // Remove stale display locks left by a killed Android process first.
+    'mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix',
+    'rm -f /tmp/.X11-unix/X${display.replaceFirst(':', '')} '
+        '/tmp/.X${display.replaceFirst(':', '')}-lock',
+    'Xvfb $display -screen 0 ${width}x${height}x24 -nolisten tcp -ac &',
     'XVFB_PID=\$!',
     "trap 'kill \$XVFB_PID 2>/dev/null || true' EXIT INT TERM",
-    'sleep 1',
+    // Wait for Xvfb's Unix socket instead of guessing how quickly it starts.
+    'i=0; while [ ! -S /tmp/.X11-unix/X${display.replaceFirst(':', '')} ]; do',
+    '  if ! kill -0 \$XVFB_PID 2>/dev/null; then '
+        'echo \"ERRO: Xvfb encerrou durante a inicialização\"; exit 1; fi',
+    '  i=\$((i + 1)); if [ \$i -ge 100 ]; then '
+        'echo \"ERRO: timeout aguardando o socket X11\"; exit 1; fi',
+    '  sleep 0.1',
+    'done',
     'x11vnc -forever -nopw -rfbport $rfbPort -display $display -quiet -noxdamage',
   ].join('\n');
 
@@ -409,7 +421,8 @@ class X11ServerController {
     while (DateTime.now().isBefore(deadline)) {
       if (_process == null) {
         throw const X11ServerException(
-          'O processo X11 encerrou antes de abrir a porta VNC.',
+          'O processo X11 encerrou antes de abrir a porta VNC. Logs:\n'
+          '$_logTail',
         );
       }
       try {

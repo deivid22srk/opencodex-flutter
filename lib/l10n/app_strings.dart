@@ -60,6 +60,7 @@ class AppStrings {
   // Chat
   String get composerHint => get('composerHint');
   String get queuedMessage => get('queuedMessage');
+  String get turnWorking => get('turnWorking');
   String get interrupt => get('interrupt');
   String get thinking => get('thinking');
   String get reasoning => get('reasoning');
@@ -202,6 +203,7 @@ class AppStrings {
     'skip': 'Pular',
     'composerHint': 'Peça qualquer coisa · / comandos · @ arquivos',
     'queuedMessage': 'Mensagem na fila',
+    'turnWorking': 'Trabalhando…',
     'interrupt': 'Interromper',
     'thinking': 'pensando…',
     'reasoning': 'Raciocínio',
@@ -352,6 +354,7 @@ class AppStrings {
     'skip': 'Skip',
     'composerHint': 'Ask anything · / commands · @ files',
     'queuedMessage': 'Message queued',
+    'turnWorking': 'Working…',
     'interrupt': 'Interrupt',
     'thinking': 'thinking…',
     'reasoning': 'Reasoning',

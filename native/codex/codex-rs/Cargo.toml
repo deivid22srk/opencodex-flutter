@@ -1,3 +1,11 @@
+# OPENCODEX: fork do rust-v0.172.0. Modificações nesta raiz:
+#   - members removidos (não usados no app e puxavam o git-dep v8/rusty_v8,
+#     que exige submódulos do Chromium): code-mode-host, code-mode-runtime,
+#     v8-poc;
+#   - [workspace.dependencies] v8 removido junto;
+#   - [patch.crates-io] entrada v8 removida junto.
+# Nenhuma crate do grafo do app-server depende deles (verificado por
+# grep em todos os Cargo.toml na vendorização).
 [workspace]
 members = [
     "aws-auth",
@@ -28,9 +36,9 @@ members = [
     "install-context",
     "codex-backend-openapi-models",
     "code-mode",
-    "code-mode-host",
+    # OPENCODEX: "code-mode-host" removido (v8)
     "code-mode-protocol",
-    "code-mode-runtime",
+    # OPENCODEX: "code-mode-runtime" removido (v8)
     "plugin-host",
     "codex-home",
     "cloud-config",
@@ -120,7 +128,7 @@ members = [
     "user-input",
     "user-verification",
     "tools",
-    "v8-poc",
+    # OPENCODEX: "v8-poc" removido (v8)
     "websocket-auth",
     "websocket-client",
     "windows-sandbox-rs/tests/support",
@@ -568,7 +576,7 @@ unicode-width = "0.2"
 url = "2"
 urlencoding = "2.1"
 uuid = "1"
-v8 = "=152.2.0"
+# OPENCODEX: v8 = "=152.2.0" removido (code-mode-runtime/v8-poc fora do grafo)
 vt100 = "0.16.2"
 vtparse = "0.6.2"
 walkdir = "2.5.0"
@@ -688,7 +696,7 @@ sqlx-core = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c
 sqlx-sqlite = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c7f1ed1d39bb31678e3b726878c" }
 tokio-tungstenite = { git = "https://github.com/openai-oss-forks/tokio-tungstenite", rev = "7a920470d62138955446b64220c7609e46ad770e" }
 tungstenite = { git = "https://github.com/openai-oss-forks/tungstenite-rs", rev = "e19950ef7828cb311e6d51a6bedcebf0192e055c" }
-v8 = { git = "https://github.com/openai-oss-forks/rusty_v8.git", rev = "90a65f887a0c0f048f3784afbcb320b373c8a2e0" }
+# OPENCODEX: patch v8 removido (rusty_v8 exige submódulos do Chromium)
 
 # Uncomment to debug local changes.
 # rmcp = { path = "../../rust-sdk/crates/rmcp" }
